@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MAXPort™ — MAXcellence Supplier Invoice Portal</title>
+  <meta name="description" content="MAXcellence Supplier Invoice Submission & Finance Verification Portal for Indonesian operations.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Live region for accessible status announcements -->
+  <div id="live-status" class="visually-hidden" role="status" aria-live="polite"></div>
+
+  <!-- Toast container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- ==================== AUTHENTICATION VIEW ==================== -->
+  <section id="auth-view" class="auth-view">
+    <div class="auth-layout">
+      <!-- Brand / Editorial Side -->
+      <aside class="auth-brand-panel">
+        <div class="auth-brand-top">
+          <div class="brand-lockup-light">
+            <img src="assets/maxcellence-logo.png" alt="MAXcellence — Founded with Vision, Built for Growth" class="brand-logo-img">
+          </div>
+          <div class="auth-lang-wrap">
+            <div class="lang-toggle" role="group" aria-label="Language selector">
+              <button type="button" class="lang-btn is-active" data-lang="en">EN</button>
+              <button type="button" class="lang-btn" data-lang="id">ID</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="auth-brand-copy">
+          <p class="brand-kicker" data-i18n="auth.portalTag">MAXPort™ · Supplier Billing Portal</p>
+          <h1 class="auth-headline" data-i18n="auth.headline">Clear invoices. Compliant tax records. Faster settlement.</h1>
+          <p class="auth-subcopy" data-i18n="auth.subcopy">Submit your Indonesian tax-compliant invoices, attach your original paper invoice scan, and track approval status directly with the MAXcellence finance team.</p>
+
+          <dl class="auth-highlights">
+            <div class="auth-highlight-item">
+              <dt data-i18n="auth.hl1Title">Indonesian Tax Ready</dt>
+              <dd data-i18n="auth.hl1Desc">16-digit NPWP / NIK (KTP), PPN 11%/12%, and PPh withholding calculated automatically.</dd>
+            </div>
+            <div class="auth-highlight-item">
+              <dt data-i18n="auth.hl2Title">Original Paper Verification</dt>
+              <dd data-i18n="auth.hl2Desc">Upload PDF or photo scans of signed paper invoices for side-by-side audit review.</dd>
+            </div>
+            <div class="auth-highlight-item">
+              <dt data-i18n="auth.hl3Title">Instant Finance Alerts</dt>
+              <dd data-i18n="auth.hl3Desc">Automatic notifications to MAXcellence finance upon every submission and status update.</dd>
+            </div>
+          </dl>
+        </div>
+
+        <footer class="auth-brand-footer">
+          <span>MAXcellence · Singapore-led Finance Transformation</span>
+          <span>www.MAXcellence.com.sg</span>
+        </footer>
+      </aside>
+
+      <!-- Form Side -->
+      <main class="auth-form-panel">
+        <div class="auth-card">
+          <div class="auth-tabs" role="tablist" aria-label="Account access">
+            <button type="button" role="tab" id="tab-signin" class="auth-tab is-active" aria-selected="true" aria-controls="panel-signin" data-i18n="auth.signInTab">Sign In</button>
+            <button type="button" role="tab" id="tab-register" class="auth-tab" aria-selected="false" aria-controls="panel-register" data-i18n="auth.registerTab">Register Supplier</button>
+          </div>
+
+          <!-- Sign In Form -->
+          <form id="signin-form" class="auth-form" method="post" aria-labelledby="tab-signin" novalidate>
+            <div class="form-header-compact">
+              <h2 data-i18n="auth.welcomeBack">Welcome back</h2>
+              <p class="muted" data-i18n="auth.signInDesc">Sign in with your Supplier or MAXcellence Finance account.</p>
+            </div>
+
+            <div id="signin-error" class="form-alert is-error" hidden role="alert"></div>
+
+            <div class="field">
+              <label for="signin-email"><span data-i18n="auth.email">Work Email</span> <span class="req" aria-hidden="true">*</span></label>
+              <input type="email" id="signin-email" name="email" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" required placeholder="billing@vendor.co.id">
+            </div>
+
+            <div class="field">
+              <div class="label-row">
+                <label for="signin-password"><span data-i18n="auth.password">Password</span> <span class="req" aria-hidden="true">*</span></label>
+                <button type="button" class="text-btn toggle-pw-btn" data-target="signin-password" aria-pressed="false" data-i18n="auth.show">Show</button>
+              </div>
+              <input type="password" id="signin-password" name="password" autocomplete="current-password" required minlength="6" placeholder="••••••••">
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full" data-i18n="auth.signInBtn">Sign In to MAXPort</button>
+
+            <div class="demo-access-box">
+              <p class="demo-access-title" data-i18n="auth.demoTitle">Quick Prototype Access</p>
+              <div class="demo-btn-grid">
+                <button type="button" class="btn btn-secondary demo-login-btn" data-demo-email="billing@karyamandiri.co.id">
+                  <span class="demo-role" data-i18n="auth.demoSupplier">Supplier Portal</span>
+                  <span class="demo-sub">PT Karya Mandiri Konstruksi</span>
+                </button>
+                <button type="button" class="btn btn-navy demo-login-btn" data-demo-email="finance@maxcellence.com.sg">
+                  <span class="demo-role" data-i18n="auth.demoAdmin">Company Admin</span>
+                  <span class="demo-sub">MAXcellence Finance Team</span>
+                </button>
+              </div>
+            </div>
+          </form>
+
+          <!-- Register Supplier Form -->
+          <form id="register-form" class="auth-form" method="post" aria-labelledby="tab-register" hidden novalidate>
+            <div class="form-header-compact">
+              <h2 data-i18n="auth.createTitle">Supplier Onboarding</h2>
+              <p class="muted" data-i18n="auth.createDesc">Create a vendor account to submit invoices to MAXcellence.</p>
+            </div>
+
+            <div id="register-error" class="form-alert is-error" hidden role="alert"></div>
+
+            <div class="form-row-2">
+              <div class="field">
+                <label for="reg-entity-type"><span data-i18n="vendor.entityType">Entity Type</span> <span class="req" aria-hidden="true">*</span></label>
+                <select id="reg-entity-type" name="entityType" required>
+                  <option value="PT">PT (Perseroan Terbatas)</option>
+                  <option value="CV">CV (Commanditaire Vennootschap)</option>
+                  <option value="UD">UD / Firma</option>
+                  <option value="Perorangan">Perorangan (Individual)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="reg-vendor-name"><span data-i18n="vendor.legalName">Vendor / Entity Name</span> <span class="req" aria-hidden="true">*</span></label>
+                <input type="text" id="reg-vendor-name" name="vendorName" autocomplete="organization" required placeholder="PT Sinar Nusantara">
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="field">
+                <label for="reg-id-type"><span data-i18n="vendor.taxIdType">Tax ID Type</span> <span class="req" aria-hidden="true">*</span></label>
+                <select id="reg-id-type" name="taxIdType" required>
+                  <option value="NPWP">NPWP (16-digit)</option>
+                  <option value="NIK">NIK / KTP (16-digit)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="reg-tax-id"><span data-i18n="vendor.taxIdNumber">NPWP / NIK Number</span> <span class="req" aria-hidden="true">*</span></label>
+                <input type="text" id="reg-tax-id" name="taxId" inputmode="numeric" autocorrect="off" spellcheck="false" required minlength="15" maxlength="20" placeholder="01.234.567.8-901.000">
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="field">
+                <label for="reg-pic"><span data-i18n="vendor.picName">Contact Person (PIC)</span> <span class="req" aria-hidden="true">*</span></label>
+                <input type="text" id="reg-pic" name="picName" autocomplete="name" required placeholder="Budi Santoso">
+              </div>
+              <div class="field">
+                <label for="reg-phone"><span data-i18n="vendor.phone">WhatsApp / Phone</span> <span class="req" aria-hidden="true">*</span></label>
+                <input type="tel" id="reg-phone" name="phone" autocomplete="tel" required placeholder="+62 812 3456 7890">
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="reg-email"><span data-i18n="auth.email">Work Email</span> <span class="req" aria-hidden="true">*</span></label>
+              <input type="email" id="reg-email" name="email" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" required placeholder="finance@yourcompany.co.id">
+            </div>
+
+            <div class="field">
+              <div class="label-row">
+                <label for="reg-password"><span data-i18n="auth.password">Password</span> <span class="req" aria-hidden="true">*</span></label>
+                <button type="button" class="text-btn toggle-pw-btn" data-target="reg-password" aria-pressed="false" data-i18n="auth.show">Show</button>
+              </div>
+              <input type="password" id="reg-password" name="password" autocomplete="new-password" required minlength="6" placeholder="Min. 6 characters">
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full" data-i18n="auth.createBtn">Create Supplier Account</button>
+          </form>
+        </div>
+      </main>
+    </div>
+  </section>
+
+  <!-- ==================== MAIN APP SHELL ==================== -->
+  <div id="app-shell" class="app-shell" hidden>
+    <!-- Mobile sidebar backdrop -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
+
+    <!-- Executive Navy Sidebar -->
+    <aside id="sidebar" class="sidebar" aria-label="Primary navigation">
+      <div class="sidebar-header">
+        <div class="sidebar-brand">
+          <div class="sidebar-logo-mark" aria-hidden="true">
+            <svg viewBox="0 0 36 30" width="32" height="27" fill="none">
+              <path d="M2 27V4h5.2l5.8 11.4L24.8 4H30v23h-5.2V13.4L14.5 24.8 7.2 13.4V27H2Z" fill="#FFFFFF"/>
+              <path d="M9.5 11.5L14.6 19.6L33.5 1.5L15.4 23.8L7.4 13.6L9.5 11.5Z" fill="#D92B3A"/>
+            </svg>
+          </div>
+          <div class="sidebar-brand-text">
+            <span class="sidebar-wordmark"><strong>MAX</strong>cellence</span>
+            <span class="sidebar-sub">MAXPort™ Invoices</span>
+          </div>
+        </div>
+        <button type="button" id="close-sidebar-btn" class="icon-btn sidebar-close-btn" aria-label="Close navigation">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="sidebar-role-strip">
+        <span id="sidebar-role-label" class="sidebar-role-label">SUPPLIER PORTAL</span>
+      </div>
+
+      <nav id="sidebar-nav" class="sidebar-nav"></nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-switcher">
+          <p class="switcher-label" data-i18n="nav.demoSwitch">Switch Prototype Role</p>
+          <button type="button" id="quick-switch-role-btn" class="btn btn-sidebar-ghost btn-full"></button>
+        </div>
+
+        <div class="sidebar-account">
+          <div class="account-avatar" id="sidebar-avatar">KM</div>
+          <div class="account-meta">
+            <span class="account-name" id="sidebar-user-name">PT Karya Mandiri</span>
+            <span class="account-email" id="sidebar-user-email">billing@karyamandiri.co.id</span>
+          </div>
+        </div>
+        <button type="button" id="signout-btn" class="btn btn-sidebar-signout btn-full" data-i18n="nav.signOut">Sign Out</button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Area -->
+    <div class="workspace-col">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" id="open-sidebar-btn" class="icon-btn mobile-menu-btn" aria-label="Open navigation">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+          </button>
+          <div>
+            <h1 id="page-title" class="page-title">Dashboard</h1>
+            <p id="page-subtitle" class="page-subtitle"></p>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <!-- Language Toggle -->
+          <div class="lang-toggle" role="group" aria-label="Language selector">
+            <button type="button" class="lang-btn is-active" data-lang="en">EN</button>
+            <button type="button" class="lang-btn" data-lang="id">ID</button>
+          </div>
+
+          <!-- Notification Bell -->
+          <button type="button" id="notif-bell-btn" class="icon-btn notif-btn" aria-label="Notifications" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+            <span id="notif-badge" class="notif-badge" hidden>0</span>
+          </button>
+
+          <!-- Primary Quick CTA (visible for Supplier) -->
+          <button type="button" id="topbar-new-invoice-btn" class="btn btn-primary topbar-cta" hidden data-i18n="nav.submitInvoice">+ Submit Invoice</button>
+        </div>
+      </header>
+
+      <main id="main-content" class="main-content" tabindex="-1">
+        <!-- Views rendered dynamically here -->
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== INVOICE DETAIL & REVIEW MODAL ==================== -->
+  <dialog id="invoice-modal" class="modal-dialog modal-xl" closedby="any" aria-labelledby="invoice-modal-title">
+    <div class="modal-header">
+      <div>
+        <h1 id="invoice-modal-title" class="modal-title">Invoice Details</h1>
+        <p id="invoice-modal-subtitle" class="modal-subtitle"></p>
+      </div>
+      <div class="modal-header-actions">
+        <span id="invoice-modal-status" class="status-pill"></span>
+        <button type="button" class="icon-btn modal-close-btn" data-close-modal="invoice-modal" aria-label="Close modal">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+    <div id="invoice-modal-body" class="modal-body"></div>
+  </dialog>
+
+  <!-- ==================== NOTIFICATIONS & EMAIL PREVIEW MODAL ==================== -->
+  <dialog id="notif-modal" class="modal-dialog modal-lg" closedby="any" aria-labelledby="notif-modal-title">
+    <div class="modal-header">
+      <div>
+        <h1 id="notif-modal-title" class="modal-title" data-i18n="notif.title">Notification Center</h1>
+        <p class="modal-subtitle" data-i18n="notif.subtitle">Real-time alerts and automated email notifications</p>
+      </div>
+      <div class="modal-header-actions">
+        <button type="button" id="mark-all-read-btn" class="btn btn-ghost btn-sm" data-i18n="notif.markAllRead">Mark all read</button>
+        <button type="button" class="icon-btn modal-close-btn" data-close-modal="notif-modal" aria-label="Close notifications">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+    <div id="notif-modal-body" class="modal-body"></div>
+  </dialog>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
