@@ -1,4 +1,4 @@
-import { createTranslator } from './i18n.js?v=20261231b';
+import { createTranslator } from './i18n.js?v=20261231c';
 import {
   supabase,
   getLang,
@@ -24,7 +24,7 @@ import {
   formatMultiCurrencyTotals,
   CURRENCIES,
   PPH_OPTIONS
-} from './store.js?v=20261231b';
+} from './store.js?v=20261231c';
 
 const PRESET_BANKS = ['BCA', 'Bank Mandiri', 'BNI', 'BRI', 'CIMB Niaga', 'Permata Bank', 'OCBC NISP'];
 
@@ -38,7 +38,7 @@ const state = {
   suppliers: [],
   notifications: [],
   pendingPaperFile: null, // { name, type, file, previewUrl }
-  lineItems: [{ desc: '', qty: 1, unit: 'Lot', unitPrice: '' }],
+  lineItems: [{ desc: '', qty: 1, unit: 'pcs', unitPrice: '' }],
   activeObjectUrls: [],
   realtimeChannel: null
 };
@@ -727,7 +727,7 @@ function renderSubmitInvoiceView(container) {
   const dueDateDefault = addDaysISO(invDateDefault, 30);
   const isCustomBank = Boolean(u.bankName && !PRESET_BANKS.includes(u.bankName));
   state.pendingPaperFile = null;
-  state.lineItems = [{ desc: '', qty: 1, unit: 'Lot', unitPrice: '' }];
+  state.lineItems = [{ desc: '', qty: 1, unit: 'pcs', unitPrice: '' }];
 
   container.innerHTML = `
     <form id="submit-invoice-form" class="submit-layout" method="post" novalidate>
@@ -944,7 +944,7 @@ function renderSubmitInvoiceView(container) {
   });
 
   document.getElementById('add-line-item-btn').addEventListener('click', () => {
-    state.lineItems.push({ desc: '', qty: 1, unit: 'Unit', unitPrice: '' });
+    state.lineItems.push({ desc: '', qty: 1, unit: 'pcs', unitPrice: '' });
     renderLineItems();
   });
 
@@ -1035,7 +1035,7 @@ function renderSubmitInvoiceView(container) {
         .map((it) => ({
           desc: it.desc.trim(),
           qty: Number(it.qty) || 1,
-          unit: it.unit.trim() || 'Unit',
+          unit: it.unit.trim() || 'pcs',
           unitPrice: Number(it.unitPrice) || 0
         }));
 
@@ -1090,7 +1090,6 @@ function renderLineItems() {
   if (!wrap) return;
   const cur = getSelectedCurrency();
   const curMeta = CURRENCIES.find((c) => c.code === cur) || CURRENCIES[0];
-  const priceStep = curMeta.decimals === 0 ? '1' : '0.01';
   const pricePlaceholder = curMeta.decimals === 0 ? '5000000' : '1500.00';
 
   wrap.innerHTML = state.lineItems
@@ -1104,15 +1103,15 @@ function renderLineItems() {
         </div>
         <div class="field">
           <label for="li-qty-${idx}">${esc(t('invoice.qty'))}</label>
-          <input type="number" id="li-qty-${idx}" data-field="qty" min="1" step="1" value="${esc(item.qty)}" required>
+          <input type="number" id="li-qty-${idx}" data-field="qty" min="0.01" step="any" value="${esc(item.qty)}" required>
         </div>
         <div class="field">
           <label for="li-unit-${idx}">${esc(t('invoice.unit'))}</label>
-          <input type="text" id="li-unit-${idx}" data-field="unit" value="${esc(item.unit)}" placeholder="Lot / Pcs">
+          <input type="text" id="li-unit-${idx}" data-field="unit" value="${esc(item.unit)}" placeholder="pcs">
         </div>
         <div class="field">
           <label for="li-price-${idx}">${esc(t('invoice.unitPrice'))} (${esc(cur)}) <span class="req">*</span></label>
-          <input type="number" id="li-price-${idx}" data-field="unitPrice" min="0.01" step="${priceStep}" value="${esc(item.unitPrice)}" required placeholder="${pricePlaceholder}">
+          <input type="number" id="li-price-${idx}" data-field="unitPrice" min="0.01" step="any" value="${esc(item.unitPrice)}" required placeholder="${pricePlaceholder}">
         </div>
         <div class="line-item-total tnum" id="li-total-${idx}">${esc(formatCurrency(rowTotal, cur))}</div>
         <button type="button" class="icon-btn remove-li-btn" data-remove-idx="${idx}" aria-label="Remove item" ${state.lineItems.length === 1 ? 'disabled style="opacity:0.35;cursor:not-allowed;"' : ''}>
