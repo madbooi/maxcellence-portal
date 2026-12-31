@@ -387,6 +387,8 @@ function renderSidebar() {
       document.getElementById('sidebar').classList.remove('is-open');
       document.getElementById('sidebar-backdrop').hidden = true;
       renderWorkspace();
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
     });
   });
 }
