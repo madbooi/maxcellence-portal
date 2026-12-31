@@ -1,19 +1,18 @@
 import { createTranslator } from './i18n.js';
 import {
-  initStore,
+  supabase,
   getLang,
   setLang,
   getSessionUser,
-  getUsers,
+  getSuppliers,
   signIn,
-  signInByEmailDemo,
   registerSupplier,
   updateUserProfile,
   signOut,
   getInvoices,
   createInvoice,
   updateInvoiceStatus,
-  getPaperFile,
+  getPaperFileSignedUrl,
   getNotificationsForUser,
   markAllNotificationsRead,
   markNotificationRead,
@@ -21,23 +20,24 @@ import {
   formatCurrency,
   formatMultiCurrencyTotals,
   CURRENCIES,
-  PPH_OPTIONS,
-  generateSamplePaperScanDataUrl
+  PPH_OPTIONS
 } from './store.js';
 
 const PRESET_BANKS = ['BCA', 'Bank Mandiri', 'BNI', 'BRI', 'CIMB Niaga', 'Permata Bank', 'OCBC NISP'];
 
-initStore();
-
 const state = {
   lang: getLang(),
-  user: getSessionUser(),
+  user: null,
   view: 'invoices', // supplier: 'invoices' | 'submit' | 'profile'; admin: 'invoices' | 'suppliers'
   statusFilter: 'all',
   searchQuery: '',
-  pendingPaperFile: null, // { name, type, blob, previewUrl, isSampleDataUrl }
+  invoices: [],
+  suppliers: [],
+  notifications: [],
+  pendingPaperFile: null, // { name, type, file, previewUrl }
   lineItems: [{ desc: '', qty: 1, unit: 'Lot', unitPrice: '' }],
-  activeObjectUrls: []
+  activeObjectUrls: [],
+  realtimeChannel: null
 };
 
 let t = createTranslator(state.lang);
@@ -60,7 +60,7 @@ function showToast(message) {
   el.className = 'toast';
   el.textContent = message;
   container.appendChild(el);
-  setTimeout(() => el.remove(), 4200);
+  setTimeout(() => el.remove(), 4500);
 }
 
 function formatDateDisplay(iso) {
@@ -92,8 +92,7 @@ function formatDateTime(iso) {
 }
 
 function todayISO() {
-  const d = new Date();
-  return d.toISOString().slice(0, 10);
+  return new Date().toISOString().slice(0, 10);
 }
 
 function addDaysISO(baseIso, days) {
@@ -166,7 +165,6 @@ function initAuthHandlers() {
   tabSignIn.addEventListener('click', () => switchAuthTab('signin'));
   tabRegister.addEventListener('click', () => switchAuthTab('register'));
 
-  // Accessible password visibility toggles
   document.querySelectorAll('.toggle-pw-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const input = document.getElementById(btn.dataset.target);
@@ -177,26 +175,34 @@ function initAuthHandlers() {
     });
   });
 
-  signInForm.addEventListener('submit', (e) => {
+  signInForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     const errBox = document.getElementById('signin-error');
+    const infoBox = document.getElementById('signin-info');
     errBox.hidden = true;
+    infoBox.hidden = true;
     if (!signInForm.checkValidity()) {
       signInForm.reportValidity();
       return;
     }
-    const email = document.getElementById('signin-email').value;
-    const password = document.getElementById('signin-password').value;
-    const user = signIn(email, password);
-    if (!user) {
-      errBox.textContent = t('auth.invalidCreds');
-      errBox.hidden = false;
-      return;
+    const submitBtn = document.getElementById('signin-submit-btn');
+    submitBtn.disabled = true;
+    try {
+      const email = document.getElementById('signin-email').value;
+      const password = document.getElementById('signin-password').value;
+      const res = await signIn(email, password);
+      if (res.error || !res.user) {
+        errBox.textContent = res.error === 'Invalid login credentials' ? t('auth.invalidCreds') : res.error;
+        errBox.hidden = false;
+        return;
+      }
+      await enterApp(res.user);
+    } finally {
+      submitBtn.disabled = false;
     }
-    enterApp(user);
   });
 
-  registerForm.addEventListener('submit', (e) => {
+  registerForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     const errBox = document.getElementById('register-error');
     errBox.hidden = true;
@@ -204,31 +210,74 @@ function initAuthHandlers() {
       registerForm.reportValidity();
       return;
     }
-    const fd = new FormData(registerForm);
-    const res = registerSupplier(Object.fromEntries(fd.entries()));
-    if (res.error === 'EMAIL_EXISTS') {
-      errBox.textContent = t('auth.emailExists');
-      errBox.hidden = false;
-      return;
+    const submitBtn = document.getElementById('register-submit-btn');
+    submitBtn.disabled = true;
+    try {
+      const fd = new FormData(registerForm);
+      const res = await registerSupplier(Object.fromEntries(fd.entries()));
+      if (res.error) {
+        errBox.textContent = res.error === 'EMAIL_EXISTS' ? t('auth.emailExists') : res.error;
+        errBox.hidden = false;
+        return;
+      }
+      if (res.needsConfirmation) {
+        registerForm.reset();
+        switchAuthTab('signin');
+        const infoBox = document.getElementById('signin-info');
+        infoBox.textContent = t('auth.confirmEmailNotice');
+        infoBox.hidden = false;
+        return;
+      }
+      showToast(t('auth.accountCreated'));
+      await enterApp(res.user);
+    } finally {
+      submitBtn.disabled = false;
     }
-    showToast(t('auth.accountCreated'));
-    enterApp(res.user);
-  });
-
-  document.querySelectorAll('.demo-login-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const user = signInByEmailDemo(btn.dataset.demoEmail);
-      if (user) enterApp(user);
-    });
   });
 }
 
-function enterApp(user) {
+function subscribeRealtime() {
+  if (state.realtimeChannel) {
+    supabase.removeChannel(state.realtimeChannel);
+    state.realtimeChannel = null;
+  }
+  if (!state.user) return;
+  state.realtimeChannel = supabase
+    .channel('maxport-live-notifs')
+    .on(
+      'postgres_changes',
+      { event: 'INSERT', schema: 'public', table: 'notifications' },
+      async () => {
+        await refreshData();
+        updateNotificationBadge();
+        if (state.view === 'invoices') renderWorkspace();
+      }
+    )
+    .subscribe();
+}
+
+async function refreshData() {
+  if (!state.user) return;
+  const tasks = [getInvoices(), getNotificationsForUser()];
+  if (state.user.role === 'admin') tasks.push(getSuppliers());
+  const [invoices, notifications, suppliers] = await Promise.all(tasks);
+  state.invoices = invoices || [];
+  state.notifications = notifications || [];
+  if (suppliers) state.suppliers = suppliers;
+}
+
+async function enterApp(user) {
   state.user = user;
   state.view = 'invoices';
   state.statusFilter = 'all';
   state.searchQuery = '';
-  renderApp();
+  document.getElementById('auth-view').hidden = true;
+  document.getElementById('app-shell').hidden = false;
+  document.getElementById('main-content').innerHTML = `<div class="loading-state">Loading MAXPort™ workspace...</div>`;
+  renderSidebar();
+  await refreshData();
+  subscribeRealtime();
+  renderWorkspace();
 }
 
 // ==================== SIDEBAR & SHELL ====================
@@ -248,20 +297,17 @@ function initShellHandlers() {
   document.getElementById('close-sidebar-btn').addEventListener('click', closeSidebar);
   backdrop.addEventListener('click', closeSidebar);
 
-  document.getElementById('signout-btn').addEventListener('click', () => {
-    signOut();
+  document.getElementById('signout-btn').addEventListener('click', async () => {
+    if (state.realtimeChannel) {
+      supabase.removeChannel(state.realtimeChannel);
+      state.realtimeChannel = null;
+    }
+    await signOut();
     state.user = null;
+    state.invoices = [];
+    state.notifications = [];
     closeSidebar();
     renderApp();
-  });
-
-  document.getElementById('quick-switch-role-btn').addEventListener('click', () => {
-    const targetEmail = state.user.role === 'admin'
-      ? 'billing@karyamandiri.co.id'
-      : 'finance@maxcellence.com.sg';
-    const nextUser = signInByEmailDemo(targetEmail);
-    closeSidebar();
-    if (nextUser) enterApp(nextUser);
   });
 
   document.getElementById('topbar-new-invoice-btn').addEventListener('click', () => {
@@ -270,8 +316,9 @@ function initShellHandlers() {
   });
 
   document.getElementById('notif-bell-btn').addEventListener('click', openNotificationsModal);
-  document.getElementById('mark-all-read-btn').addEventListener('click', () => {
-    markAllNotificationsRead(state.user);
+  document.getElementById('mark-all-read-btn').addEventListener('click', async () => {
+    await markAllNotificationsRead(state.user);
+    state.notifications = await getNotificationsForUser();
     updateNotificationBadge();
     renderNotificationsBody();
   });
@@ -288,10 +335,10 @@ function initShellHandlers() {
 
 function renderSidebar() {
   const user = state.user;
+  if (!user) return;
   const isAdmin = user.role === 'admin';
-  const invoices = getInvoices();
-  const pendingCount = invoices.filter((i) => i.status === 'submitted').length;
-  const myInvoicesCount = invoices.filter((i) => i.supplierId === user.id).length;
+  const pendingCount = state.invoices.filter((i) => i.status === 'submitted').length;
+  const myInvoicesCount = state.invoices.length;
 
   document.getElementById('sidebar-role-label').textContent = isAdmin
     ? t('nav.companyAdmin')
@@ -308,9 +355,6 @@ function renderSidebar() {
   document.getElementById('sidebar-avatar').textContent = initials;
   document.getElementById('sidebar-user-name').textContent = user.vendorName;
   document.getElementById('sidebar-user-email').textContent = user.email;
-  document.getElementById('quick-switch-role-btn').textContent = isAdmin
-    ? t('nav.switchToSupplier')
-    : t('nav.switchToAdmin');
 
   const cta = document.getElementById('topbar-new-invoice-btn');
   cta.hidden = isAdmin || state.view === 'submit';
@@ -318,10 +362,10 @@ function renderSidebar() {
   const navItems = isAdmin
     ? [
         { id: 'invoices', label: t('nav.incomingInvoices'), count: pendingCount || null },
-        { id: 'suppliers', label: t('nav.suppliersDir'), count: getUsers().filter((u) => u.role === 'supplier').length }
+        { id: 'suppliers', label: t('nav.suppliersDir'), count: state.suppliers.length || null }
       ]
     : [
-        { id: 'invoices', label: t('nav.myInvoices'), count: myInvoicesCount },
+        { id: 'invoices', label: t('nav.myInvoices'), count: myInvoicesCount || null },
         { id: 'submit', label: t('nav.submitInvoice'), count: null },
         { id: 'profile', label: t('nav.vendorProfile'), count: null }
       ];
@@ -349,8 +393,7 @@ function renderSidebar() {
 
 function updateNotificationBadge() {
   if (!state.user) return;
-  const notifs = getNotificationsForUser(state.user);
-  const unread = notifs.filter((n) => !n.read).length;
+  const unread = state.notifications.filter((n) => !n.read).length;
   const badge = document.getElementById('notif-badge');
   badge.hidden = unread === 0;
   badge.textContent = unread > 9 ? '9+' : String(unread);
@@ -383,17 +426,17 @@ function renderWorkspace() {
   if (state.user.role === 'admin') {
     if (state.view === 'suppliers') {
       titleEl.textContent = t('suppliers.pageTitle');
-      subEl.textContent = t('suppliers.pageSub');
+      subEl.textContent = `${t('brand.forClient')} · ${t('suppliers.pageSub')}`;
       renderSuppliersView(main);
     } else {
       titleEl.textContent = t('invoice.pageTitleAdmin');
-      subEl.textContent = t('invoice.pageSubAdmin');
+      subEl.textContent = `${t('brand.forClient')} · ${t('invoice.pageSubAdmin')}`;
       renderInvoicesDashboard(main, true);
     }
   } else {
     if (state.view === 'submit') {
       titleEl.textContent = t('invoice.pageTitleSubmit');
-      subEl.textContent = t('invoice.pageSubSubmit');
+      subEl.textContent = `${t('brand.forClient')} · ${t('invoice.pageSubSubmit')}`;
       renderSubmitInvoiceView(main);
     } else if (state.view === 'profile') {
       titleEl.textContent = t('nav.vendorProfile');
@@ -401,16 +444,46 @@ function renderWorkspace() {
       renderProfileView(main);
     } else {
       titleEl.textContent = t('invoice.pageTitleMine');
-      subEl.textContent = t('invoice.pageSubMine');
+      subEl.textContent = `${t('brand.forClient')} · ${t('invoice.pageSubMine')}`;
       renderInvoicesDashboard(main, false);
     }
   }
 }
 
+// ==================== CSV EXPORT (ADMIN) ====================
+function exportInvoicesCSV(rows) {
+  const headers = [
+    'Invoice No', 'Status', 'Invoice Date', 'Due Date', 'Vendor Name', 'Entity Type',
+    'Tax ID Type', 'NPWP / NIK', 'PO / Project Ref', 'Currency', 'Subtotal',
+    'PPN Rate %', 'PPN Amount', 'No. Faktur Pajak', 'PPh Type', 'PPh Amount',
+    'Net Payable', 'Payment Method', 'Bank Name', 'Account No', 'Account Holder', 'Finance Note'
+  ];
+  const csvEsc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const lines = [
+    headers.map(csvEsc).join(','),
+    ...rows.map((i) =>
+      [
+        i.invoiceNo, i.status, i.invoiceDate, i.dueDate, i.vendorName, i.entityType,
+        i.taxIdType, i.taxId, i.poRef, i.currency, i.subtotal,
+        i.ppnRate, i.ppnAmount, i.fakturPajak, i.pphType, i.pphAmount,
+        i.netPayable, i.paymentMethod, i.bankName, i.accountNo, i.accountHolder, i.reviewNote
+      ]
+        .map(csvEsc)
+        .join(',')
+    )
+  ];
+  const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `MAXPort-Amber-Lombok-Invoices-${todayISO()}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 // ==================== INVOICES DASHBOARD (SUPPLIER & ADMIN) ====================
 function renderInvoicesDashboard(container, isAdmin) {
-  const all = getInvoices();
-  const scoped = isAdmin ? all : all.filter((i) => i.supplierId === state.user.id);
+  const scoped = state.invoices;
 
   const filtered = scoped.filter((inv) => {
     const matchStatus = state.statusFilter === 'all' || inv.status === state.statusFilter;
@@ -423,7 +496,6 @@ function renderInvoicesDashboard(container, isAdmin) {
     return matchStatus && matchQuery;
   });
 
-  // Reconcile KPI totals from scoped records
   const pending = scoped.filter((i) => i.status === 'submitted');
   const approved = scoped.filter((i) => i.status === 'approved');
   const paid = scoped.filter((i) => i.status === 'paid');
@@ -469,6 +541,7 @@ function renderInvoicesDashboard(container, isAdmin) {
         </div>
         <search class="filter-bar">
           <input type="search" id="invoice-search" class="search-input" value="${esc(state.searchQuery)}" placeholder="${esc(t('invoice.searchPlaceholder'))}" aria-label="${esc(t('invoice.searchPlaceholder'))}">
+          ${isAdmin && filtered.length > 0 ? `<button type="button" id="export-csv-btn" class="btn btn-secondary btn-sm">${esc(t('invoice.exportCsv'))}</button>` : ''}
           ${!isAdmin ? `<button type="button" id="dash-new-inv-btn" class="btn btn-primary btn-sm">+ ${esc(t('nav.submitInvoice'))}</button>` : ''}
         </search>
       </div>
@@ -544,6 +617,11 @@ function renderInvoicesDashboard(container, isAdmin) {
         nextInput.setSelectionRange(nextInput.value.length, nextInput.value.length);
       }
     });
+  }
+
+  const exportBtn = document.getElementById('export-csv-btn');
+  if (exportBtn) {
+    exportBtn.addEventListener('click', () => exportInvoicesCSV(filtered));
   }
 
   const dashNewBtn = document.getElementById('dash-new-inv-btn');
@@ -739,7 +817,6 @@ function renderSubmitInvoiceView(container) {
             <input type="file" id="paper-file-input" class="visually-hidden" accept=".pdf,image/png,image/jpeg,image/webp">
             <div class="upload-zone-actions">
               <label for="paper-file-input" class="btn btn-navy">${esc(t('invoice.chooseFile'))}</label>
-              <button type="button" id="attach-sample-scan-btn" class="btn btn-secondary">${esc(t('invoice.useSampleScan'))}</button>
             </div>
             <div id="paper-preview-slot"></div>
           </div>
@@ -748,6 +825,7 @@ function renderSubmitInvoiceView(container) {
 
       <!-- Sticky Reconciliation Summary -->
       <aside class="summary-sticky" aria-label="Invoice calculation summary">
+        <p class="client-dedication" style="margin:0 0 0.45rem;">${esc(t('brand.forClient'))}</p>
         <h2>${esc(t('invoice.summaryTitle'))}</h2>
         <div class="calc-rows">
           <div class="calc-row">
@@ -775,7 +853,6 @@ function renderSubmitInvoiceView(container) {
   renderLineItems();
   recalculateSummary();
 
-  // Due date quick presets
   container.querySelectorAll('[data-due-days]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const base = document.getElementById('inv-date').value || todayISO();
@@ -797,7 +874,6 @@ function renderSubmitInvoiceView(container) {
     recalculateSummary();
   });
 
-  // Conditional "Other" bank text box (required when Other is selected)
   const bankSelect = document.getElementById('inv-bank');
   const bankOtherWrap = document.getElementById('inv-bank-other-wrap');
   const bankOtherInput = document.getElementById('inv-bank-other');
@@ -813,7 +889,6 @@ function renderSubmitInvoiceView(container) {
     }
   });
 
-  // File upload + drag & drop
   const fileInput = document.getElementById('paper-file-input');
   const uploadZone = document.getElementById('paper-upload-zone');
 
@@ -824,9 +899,8 @@ function renderSubmitInvoiceView(container) {
     state.pendingPaperFile = {
       name: file.name,
       type: file.type || 'application/pdf',
-      blob: file,
-      previewUrl,
-      isSampleDataUrl: false
+      file,
+      previewUrl
     };
     renderPaperPreview();
   };
@@ -844,36 +918,6 @@ function renderSubmitInvoiceView(container) {
     handleSelectedFile(e.dataTransfer.files?.[0]);
   });
 
-  document.getElementById('attach-sample-scan-btn').addEventListener('click', () => {
-    const invNo = document.getElementById('inv-no').value.trim() || 'INV/DEMO/2026-099';
-    const vendorName = document.getElementById('inv-vendor-name').value.trim() || u.vendorName;
-    const taxIdType = container.querySelector('input[name="taxIdType"]:checked')?.value || 'NPWP';
-    const taxId = document.getElementById('inv-tax-id').value.trim() || u.taxId;
-    const invDate = document.getElementById('inv-date').value || todayISO();
-    const dueDate = document.getElementById('inv-due-date').value || addDaysISO(invDate, 30);
-    const totals = getCurrentFormTotals();
-    const cur = getSelectedCurrency();
-    const dataUrl = generateSamplePaperScanDataUrl({
-      invoiceNo: invNo,
-      vendorName,
-      taxIdType,
-      taxId,
-      invoiceDate: invDate,
-      dueDate,
-      totalLabel: formatCurrency(totals.netPayable, cur),
-      itemsSummary: state.lineItems[0]?.desc || 'Professional services & deliverables'
-    });
-    state.pendingPaperFile = {
-      name: `${invNo.replace(/[^a-zA-Z0-9-_]/g, '-')}-original-scan.svg`,
-      type: 'image/svg+xml',
-      blob: null,
-      previewUrl: dataUrl,
-      isSampleDataUrl: true
-    };
-    renderPaperPreview();
-  });
-
-  // Form submission
   const form = document.getElementById('submit-invoice-form');
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -887,7 +931,7 @@ function renderSubmitInvoiceView(container) {
       return;
     }
 
-    if (!state.pendingPaperFile) {
+    if (!state.pendingPaperFile?.file) {
       errBox.textContent = t('invoice.paperRequired');
       errBox.hidden = false;
       uploadZone.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -896,52 +940,61 @@ function renderSubmitInvoiceView(container) {
 
     const submitBtn = document.getElementById('submit-invoice-btn');
     submitBtn.disabled = true;
+    submitBtn.textContent = t('invoice.submittingBtn');
 
-    const fd = new FormData(form);
-    const resolvedBankName = fd.get('bankName') === 'Other'
-      ? String(fd.get('bankNameOther') || '').trim()
-      : fd.get('bankName');
-    const cleanItems = state.lineItems
-      .filter((it) => it.desc.trim())
-      .map((it) => ({
-        desc: it.desc.trim(),
-        qty: Number(it.qty) || 1,
-        unit: it.unit.trim() || 'Unit',
-        unitPrice: Number(it.unitPrice) || 0
-      }));
+    try {
+      const fd = new FormData(form);
+      const resolvedBankName = fd.get('bankName') === 'Other'
+        ? String(fd.get('bankNameOther') || '').trim()
+        : fd.get('bankName');
+      const cleanItems = state.lineItems
+        .filter((it) => it.desc.trim())
+        .map((it) => ({
+          desc: it.desc.trim(),
+          qty: Number(it.qty) || 1,
+          unit: it.unit.trim() || 'Unit',
+          unitPrice: Number(it.unitPrice) || 0
+        }));
 
-    await createInvoice(
-      {
-        supplierId: u.id,
-        entityType: fd.get('entityType'),
-        vendorName: fd.get('vendorName'),
-        taxIdType: fd.get('taxIdType'),
-        taxId: fd.get('taxId'),
-        picName: fd.get('picName'),
-        phone: fd.get('phone'),
-        address: u.address || '',
-        invoiceNo: fd.get('invoiceNo'),
-        currency: fd.get('currency') || 'IDR',
-        poRef: fd.get('poRef'),
-        invoiceDate: fd.get('invoiceDate'),
-        dueDate: fd.get('dueDate'),
-        items: cleanItems,
-        ppnRate: Number(fd.get('ppnRate')),
-        fakturPajak: fd.get('fakturPajak'),
-        pphType: fd.get('pphType'),
-        paymentMethod: fd.get('paymentMethod'),
-        bankName: resolvedBankName,
-        accountNo: fd.get('accountNo'),
-        accountHolder: fd.get('accountHolder'),
-        notes: fd.get('notes'),
-        paperDataUrl: state.pendingPaperFile.isSampleDataUrl ? state.pendingPaperFile.previewUrl : null
-      },
-      state.pendingPaperFile.isSampleDataUrl ? null : state.pendingPaperFile
-    );
+      await createInvoice(
+        {
+          supplierId: u.id,
+          entityType: fd.get('entityType'),
+          vendorName: fd.get('vendorName'),
+          taxIdType: fd.get('taxIdType'),
+          taxId: fd.get('taxId'),
+          picName: fd.get('picName'),
+          phone: fd.get('phone'),
+          address: u.address || '',
+          invoiceNo: fd.get('invoiceNo'),
+          currency: fd.get('currency') || 'IDR',
+          poRef: fd.get('poRef'),
+          invoiceDate: fd.get('invoiceDate'),
+          dueDate: fd.get('dueDate'),
+          items: cleanItems,
+          ppnRate: Number(fd.get('ppnRate')),
+          fakturPajak: fd.get('fakturPajak'),
+          pphType: fd.get('pphType'),
+          paymentMethod: fd.get('paymentMethod'),
+          bankName: resolvedBankName,
+          accountNo: fd.get('accountNo'),
+          accountHolder: fd.get('accountHolder'),
+          notes: fd.get('notes')
+        },
+        state.pendingPaperFile.file
+      );
 
-    showToast(t('invoice.submittedToast'));
-    state.view = 'invoices';
-    renderWorkspace();
+      await refreshData();
+      showToast(t('invoice.submittedToast'));
+      state.view = 'invoices';
+      renderWorkspace();
+    } catch (err) {
+      errBox.textContent = err?.code === 'DUPLICATE_INVOICE' ? t('invoice.duplicateInvoice') : (err?.message || 'Submission failed.');
+      errBox.hidden = false;
+      errBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      submitBtn.disabled = false;
+      submitBtn.textContent = t('invoice.submitBtn');
+    }
   });
 }
 
@@ -964,7 +1017,7 @@ function renderLineItems() {
       <div class="line-item-row" data-row-idx="${idx}">
         <div class="field">
           <label for="li-desc-${idx}">${esc(t('invoice.itemDesc'))} <span class="req">*</span></label>
-          <input type="text" id="li-desc-${idx}" data-field="desc" value="${esc(item.desc)}" required placeholder="e.g. Monthly maintenance / construction phase">
+          <input type="text" id="li-desc-${idx}" data-field="desc" value="${esc(item.desc)}" required placeholder="e.g. Monthly maintenance / hospitality supply">
         </div>
         <div class="field">
           <label for="li-qty-${idx}">${esc(t('invoice.qty'))}</label>
@@ -1128,10 +1181,10 @@ function renderProfileView(container) {
     </form>
   `;
 
-  document.getElementById('profile-form').addEventListener('submit', (e) => {
+  document.getElementById('profile-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    state.user = updateUserProfile(u.id, Object.fromEntries(fd.entries()));
+    state.user = await updateUserProfile(u.id, Object.fromEntries(fd.entries()));
     renderSidebar();
     showToast(t('vendor.profileSaved'));
   });
@@ -1139,8 +1192,13 @@ function renderProfileView(container) {
 
 // ==================== ADMIN SUPPLIERS DIRECTORY ====================
 function renderSuppliersView(container) {
-  const suppliers = getUsers().filter((u) => u.role === 'supplier');
-  const invoices = getInvoices();
+  const suppliers = state.suppliers;
+  const invoices = state.invoices;
+
+  if (suppliers.length === 0) {
+    container.innerHTML = `<section class="panel"><div class="empty-state">No suppliers registered yet.</div></section>`;
+    return;
+  }
 
   container.innerHTML = `
     <section class="panel">
@@ -1166,12 +1224,12 @@ function renderSuppliersView(container) {
                     <span class="cell-sub">${esc(s.entityType)} · ${esc(s.email)}</span>
                   </th>
                   <td data-label="${esc(t('suppliers.colTaxId'))}">
-                    <span class="cell-primary tnum">${esc(s.taxId)}</span>
+                    <span class="cell-primary tnum">${esc(s.taxId || '—')}</span>
                     <span class="cell-sub">${esc(s.taxIdType)}</span>
                   </td>
                   <td data-label="${esc(t('suppliers.colContact'))}">
-                    <span class="cell-primary">${esc(s.picName)}</span>
-                    <span class="cell-sub">${esc(s.phone)}</span>
+                    <span class="cell-primary">${esc(s.picName || '—')}</span>
+                    <span class="cell-sub">${esc(s.phone || '—')}</span>
                   </td>
                   <td data-label="${esc(t('suppliers.colBank'))}">
                     <span class="cell-primary">${esc(s.bankName || '—')}</span>
@@ -1193,32 +1251,21 @@ function renderSuppliersView(container) {
 
 // ==================== INVOICE INSPECTION & APPROVAL MODAL ====================
 async function openInvoiceModal(invoiceId) {
-  const inv = getInvoices().find((i) => i.id === invoiceId);
+  const inv = state.invoices.find((i) => i.id === invoiceId);
   if (!inv) return;
 
   const dialog = document.getElementById('invoice-modal');
   document.getElementById('invoice-modal-title').textContent = inv.invoiceNo;
-  document.getElementById('invoice-modal-subtitle').textContent = `${inv.vendorName} · ${inv.taxIdType}: ${inv.taxId}`;
+  document.getElementById('invoice-modal-subtitle').textContent = `${inv.vendorName} · ${inv.taxIdType}: ${inv.taxId} · ${t('brand.forClient')}`;
   const pill = document.getElementById('invoice-modal-status');
   pill.className = `status-pill status-${inv.status}`;
   pill.textContent = t('status.' + inv.status);
 
-  // Resolve original paper invoice attachment from IndexedDB or fallback data URL
-  let paperSrc = inv.paperDataUrl || '';
-  let paperType = inv.paperFileType || 'image/svg+xml';
-  if (inv.paperFileId) {
-    const fileRec = await getPaperFile(inv.paperFileId);
-    if (fileRec?.blob) {
-      paperSrc = URL.createObjectURL(fileRec.blob);
-      state.activeObjectUrls.push(paperSrc);
-      paperType = fileRec.type || paperType;
-    }
-  }
-
+  const paperSrc = await getPaperFileSignedUrl(inv.paperFilePath);
   const isAdmin = state.user.role === 'admin';
   const cur = inv.currency || 'IDR';
   const pphOpt = PPH_OPTIONS.find((p) => p.id === inv.pphType) || PPH_OPTIONS[0];
-  const isPdf = paperType === 'application/pdf';
+  const isPdf = (inv.paperFileType || '').includes('pdf');
 
   const body = document.getElementById('invoice-modal-body');
   body.innerHTML = `
@@ -1278,6 +1325,7 @@ async function openInvoiceModal(invoiceId) {
           isAdmin
             ? `
           <div class="admin-action-box">
+            <div id="admin-action-err" class="form-alert is-error" hidden role="alert"></div>
             <div class="field" style="margin-bottom:0;">
               <label for="admin-review-note">${esc(t('invoice.reviewNote'))}</label>
               <textarea id="admin-review-note" rows="2" placeholder="${esc(t('invoice.reviewNotePlaceholder'))}">${esc(inv.reviewNote || '')}</textarea>
@@ -1295,7 +1343,7 @@ async function openInvoiceModal(invoiceId) {
       <div class="paper-viewer-card">
         <div class="paper-viewer-header">
           <span>${esc(t('invoice.paperAttachment'))}</span>
-          ${paperSrc ? `<a href="${paperSrc}" download="${esc(inv.paperFileName || inv.invoiceNo)}" class="text-btn">${esc(t('invoice.downloadPaper'))}</a>` : ''}
+          ${paperSrc ? `<a href="${paperSrc}" target="_blank" rel="noopener" download="${esc(inv.paperFileName || inv.invoiceNo)}" class="text-btn">${esc(t('invoice.downloadPaper'))}</a>` : ''}
         </div>
         <div class="paper-viewer-stage">
           ${
@@ -1303,7 +1351,7 @@ async function openInvoiceModal(invoiceId) {
               ? isPdf
                 ? `<iframe src="${paperSrc}" title="Original paper invoice PDF"></iframe>`
                 : `<img src="${paperSrc}" alt="Original paper invoice scan for ${esc(inv.invoiceNo)}">`
-              : `<p class="muted">No paper attachment stored.</p>`
+              : `<p class="muted">Could not load paper attachment.</p>`
           }
         </div>
       </div>
@@ -1311,12 +1359,36 @@ async function openInvoiceModal(invoiceId) {
   `;
 
   body.querySelectorAll('[data-set-status]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const note = document.getElementById('admin-review-note')?.value || '';
-      updateInvoiceStatus(inv.id, btn.dataset.setStatus, note);
-      dialog.close();
-      showToast(t('invoice.statusUpdated'));
-      renderWorkspace();
+    btn.addEventListener('click', async () => {
+      const nextStatus = btn.dataset.setStatus;
+      const noteEl = document.getElementById('admin-review-note');
+      const errEl = document.getElementById('admin-action-err');
+      const note = noteEl?.value.trim() || '';
+      if (errEl) errEl.hidden = true;
+
+      if (nextStatus === 'rejected' && !note) {
+        if (errEl) {
+          errEl.textContent = t('invoice.rejectReasonRequired');
+          errEl.hidden = false;
+        }
+        noteEl?.focus();
+        return;
+      }
+
+      btn.disabled = true;
+      try {
+        await updateInvoiceStatus(inv.id, nextStatus, note);
+        await refreshData();
+        dialog.close();
+        showToast(t('invoice.statusUpdated'));
+        renderWorkspace();
+      } catch (err) {
+        if (errEl) {
+          errEl.textContent = err?.message || 'Update failed.';
+          errEl.hidden = false;
+        }
+        btn.disabled = false;
+      }
     });
   });
 
@@ -1330,7 +1402,7 @@ function openNotificationsModal() {
 }
 
 function renderNotificationsBody() {
-  const notifs = getNotificationsForUser(state.user);
+  const notifs = state.notifications;
   const body = document.getElementById('notif-modal-body');
 
   if (notifs.length === 0) {
@@ -1372,8 +1444,9 @@ function renderNotificationsBody() {
   `;
 
   body.querySelectorAll('.notif-open-inv').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      markNotificationRead(btn.dataset.notifId);
+    btn.addEventListener('click', async () => {
+      await markNotificationRead(btn.dataset.notifId);
+      state.notifications = await getNotificationsForUser();
       updateNotificationBadge();
       document.getElementById('notif-modal').close();
       openInvoiceModal(btn.dataset.invId);
@@ -1394,4 +1467,13 @@ function renderNotificationsBody() {
 setupDialogFallbacks();
 initAuthHandlers();
 initShellHandlers();
-renderApp();
+applyStaticI18n();
+
+(async function bootstrap() {
+  const user = await getSessionUser();
+  if (user) {
+    await enterApp(user);
+  } else {
+    renderApp();
+  }
+})();
