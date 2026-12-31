@@ -288,6 +288,34 @@ button, input, select, textarea {
   display: block;
 }
 
+.client-dedication {
+  margin: 0.45rem 0 0;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--bronze);
+  letter-spacing: 0.01em;
+}
+
+.sidebar-client {
+  font-size: 0.7rem;
+  color: rgba(255, 255, 255, 0.72);
+  margin-top: 2px;
+  line-height: 1.25;
+}
+
+.form-alert.is-info {
+  background: var(--bronze-soft);
+  color: var(--navy);
+  border: 1px solid #DFCFAF;
+}
+
+.loading-state {
+  padding: 3rem 1.5rem;
+  text-align: center;
+  color: var(--ink-muted);
+  font-size: 0.92rem;
+}
+
 .auth-brand-copy {
   max-width: 520px;
 }
