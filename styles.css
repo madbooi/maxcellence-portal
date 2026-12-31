@@ -1,55 +1,55 @@
 /* ==========================================================================
    MAXPort™ by MAXcellence — For Amber Lombok Beach Resort
-   Architectural Hospitality-Finance Design System
-   - Limestone Canvas:   #F3EFE7
-   - Warm Porcelain:     #FCFBF8
-   - Honed Sandstone:    #E8E2D6
-   - Basalt Charcoal:    #18191B
-   - MAXcellence Oxblood:#8C1D2C
-   - Lombok Amber-Teak:  #8E622B
+   Refined Executive Finance Design System (MAXcellence Brochure Palette)
+   - Warm Alabaster Canvas: #F7F5F0
+   - Crisp Card Surface:    #FFFFFF
+   - Warm Sand Surface:     #EFECE5
+   - Executive Navy:        #111C30
+   - MAXcellence Crimson:   #9B1C2E
+   - Antique Bronze:        #8A6A2F
    ========================================================================== */
 
 :root {
-  --bg-canvas: #F3EFE7;
-  --bg-surface: #FCFBF8;
-  --bg-sand: #E8E2D6;
-  --bg-sand-soft: #EFEAE0;
-  --border-subtle: rgba(24, 25, 27, 0.09);
-  --border-strong: rgba(24, 25, 27, 0.19);
+  --bg-canvas: #F7F5F0;
+  --bg-surface: #FFFFFF;
+  --bg-sand: #EFECE5;
+  --bg-sand-soft: #F3F0E9;
+  --border-subtle: rgba(17, 28, 48, 0.09);
+  --border-strong: rgba(17, 28, 48, 0.18);
 
-  --navy: #18191B;
-  --navy-deep: #111214;
-  --navy-hover: #27292D;
-  --sidebar-raised: #24262A;
-  --crimson: #8C1D2C;
-  --crimson-hover: #701522;
-  --crimson-soft: #F7ECED;
-  --bronze: #8E622B;
-  --bronze-soft: #F4ECE0;
+  --navy: #111C30;
+  --navy-deep: #0C1524;
+  --navy-hover: #1D2D4A;
+  --sidebar-raised: #1B2A45;
+  --crimson: #9B1C2E;
+  --crimson-hover: #7D1524;
+  --crimson-soft: #FBF0F1;
+  --bronze: #8A6A2F;
+  --bronze-soft: #F6F0E4;
 
-  --ink-primary: #18191B;
-  --ink-body: #464540;
-  --ink-muted: #706C64;
+  --ink-primary: #111C30;
+  --ink-body: #3A4354;
+  --ink-muted: #667082;
 
-  --status-pending-bg: #F5EFE0;
-  --status-pending-ink: #7A5314;
-  --status-approved-bg: #E7EEF4;
-  --status-approved-ink: #214A6E;
-  --status-paid-bg: #E6F1EA;
-  --status-paid-ink: #1F5C38;
-  --status-rejected-bg: #F6E8EA;
-  --status-rejected-ink: #8C1D2C;
+  --status-pending-bg: #FCF4E3;
+  --status-pending-ink: #855606;
+  --status-approved-bg: #EBF2FC;
+  --status-approved-ink: #1D4D8F;
+  --status-paid-bg: #E8F5ED;
+  --status-paid-ink: #176136;
+  --status-rejected-bg: #FCECED;
+  --status-rejected-ink: #9B1C2E;
 
-  --font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
-  --font-sans: "IBM Plex Sans", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "Montserrat", system-ui, -apple-system, sans-serif;
+  --font-sans: "Lato", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
-  --shadow-sm: 0 1px 2px rgba(24, 25, 27, 0.05);
-  --shadow-md: 0 8px 24px rgba(24, 25, 27, 0.06);
-  --shadow-lg: 0 20px 48px rgba(24, 25, 27, 0.14);
+  --shadow-sm: 0 1px 2px rgba(17, 28, 48, 0.05);
+  --shadow-md: 0 8px 24px rgba(17, 28, 48, 0.07);
+  --shadow-lg: 0 20px 48px rgba(17, 28, 48, 0.15);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -339,13 +339,13 @@ button, input, select, textarea {
 }
 
 .auth-headline {
-  margin: 0 0 1.15rem;
-  font-family: var(--font-serif);
-  font-size: clamp(2.45rem, 4vw, 3.35rem);
-  font-weight: 400;
-  line-height: 1.06;
+  margin: 0 0 1.1rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.95rem, 3.1vw, 2.55rem);
+  font-weight: 600;
+  line-height: 1.14;
   color: var(--ink-primary);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
 }
 
 .auth-subcopy {
@@ -438,10 +438,10 @@ button, input, select, textarea {
 
 .form-header-compact h2 {
   margin: 0 0 0.25rem;
-  font-family: var(--font-sans);
-  font-size: 1.35rem;
-  font-weight: 500;
-  letter-spacing: -0.015em;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   color: var(--ink-primary);
 }
 
@@ -544,8 +544,8 @@ textarea {
 }
 
 input:focus, select:focus, textarea:focus {
-  border-color: var(--ink-primary);
-  box-shadow: 0 0 0 3px rgba(24, 25, 27, 0.08);
+  border-color: var(--navy);
+  box-shadow: 0 0 0 3px rgba(17, 28, 48, 0.08);
   outline: none;
 }
 
@@ -873,7 +873,7 @@ fieldset.form-section legend {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: rgba(243, 239, 231, 0.92);
+  background: rgba(247, 245, 240, 0.92);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border-subtle);
   padding: 0.85rem clamp(1rem, 2.5vw, 2rem);
@@ -896,12 +896,12 @@ fieldset.form-section legend {
 
 .page-title {
   margin: 0;
-  font-family: var(--font-serif);
-  font-size: 1.75rem;
-  font-weight: 400;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 600;
   color: var(--ink-primary);
-  line-height: 1.12;
-  letter-spacing: -0.015em;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
 }
 
 .page-subtitle {
@@ -1020,10 +1020,10 @@ fieldset.form-section legend {
 
 .panel-title {
   margin: 0;
-  font-family: var(--font-sans);
-  font-size: 1rem;
-  font-weight: 500;
-  letter-spacing: -0.01em;
+  font-family: var(--font-display);
+  font-size: 0.975rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
   color: var(--ink-primary);
 }
 
@@ -1411,7 +1411,7 @@ dialog:modal {
 }
 
 dialog::backdrop {
-  background: rgba(17, 18, 20, 0.56);
+  background: rgba(12, 21, 36, 0.56);
   backdrop-filter: blur(4px);
   overflow: hidden;
   overscroll-behavior: contain;
@@ -1429,10 +1429,10 @@ dialog::backdrop {
 
 .modal-title {
   margin: 0;
-  font-family: var(--font-sans);
-  font-size: 1.15rem;
-  font-weight: 500;
-  letter-spacing: -0.01em;
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
   color: var(--ink-primary);
 }
 
@@ -1689,7 +1689,7 @@ dialog::backdrop {
   .sidebar-backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(17, 18, 20, 0.52);
+    background: rgba(12, 21, 36, 0.5);
     z-index: 40;
   }
   .line-item-row {
