@@ -388,8 +388,14 @@ button, input, select, textarea {
   background: var(--bg-sand);
   padding: clamp(1.5rem, 4vw, 3.5rem);
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 1.25rem;
+}
+
+.auth-mobile-header {
+  display: none;
 }
 
 .auth-card {
@@ -1658,9 +1664,31 @@ dialog::backdrop {
   .auth-layout {
     grid-template-columns: 1fr;
   }
+  .auth-form-panel {
+    order: -1;
+    justify-content: flex-start;
+    padding: 1.25rem 1rem 1.75rem;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .auth-mobile-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    width: 100%;
+    max-width: 496px;
+  }
+  .auth-mobile-header .brand-logo-img {
+    height: 36px;
+  }
   .auth-brand-panel {
     border-inline-end: none;
-    border-bottom: 1px solid var(--border-subtle);
+    border-bottom: none;
+    padding: 1.75rem 1.25rem 2.25rem;
+    gap: 1.5rem;
+  }
+  .auth-brand-top {
+    display: none;
   }
   .app-shell {
     grid-template-columns: 1fr;
