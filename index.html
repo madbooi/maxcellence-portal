@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MAXPort™ — MAXcellence Supplier Invoice Portal</title>
-  <meta name="description" content="MAXcellence Supplier Invoice Submission & Finance Verification Portal for Indonesian operations.">
+  <title>MAXPort™ — MAXcellence | For Amber Lombok Beach Resort</title>
+  <meta name="description" content="MAXcellence MAXPort™ Supplier Invoice Portal for Amber Lombok Beach Resort.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -25,6 +25,7 @@
         <div class="auth-brand-top">
           <div class="brand-lockup-light">
             <img src="assets/maxcellence-logo.png" alt="MAXcellence — Founded with Vision, Built for Growth" class="brand-logo-img">
+            <p class="client-dedication" data-i18n="brand.forClient">For Amber Lombok Beach Resort</p>
           </div>
           <div class="auth-lang-wrap">
             <div class="lang-toggle" role="group" aria-label="Language selector">
@@ -37,7 +38,7 @@
         <div class="auth-brand-copy">
           <p class="brand-kicker" data-i18n="auth.portalTag">MAXPort™ · Supplier Billing Portal</p>
           <h1 class="auth-headline" data-i18n="auth.headline">Clear invoices. Compliant tax records. Faster settlement.</h1>
-          <p class="auth-subcopy" data-i18n="auth.subcopy">Submit your Indonesian tax-compliant invoices, attach your original paper invoice scan, and track approval status directly with the MAXcellence finance team.</p>
+          <p class="auth-subcopy" data-i18n="auth.subcopy">Submit your Indonesian tax-compliant invoices for Amber Lombok Beach Resort, attach your original paper invoice scan, and track approval status directly with the MAXcellence finance team.</p>
 
           <dl class="auth-highlights">
             <div class="auth-highlight-item">
@@ -56,7 +57,7 @@
         </div>
 
         <footer class="auth-brand-footer">
-          <span>MAXcellence · Singapore-led Finance Transformation</span>
+          <span>MAXcellence · For Amber Lombok Beach Resort</span>
           <span>www.MAXcellence.com.sg</span>
         </footer>
       </aside>
@@ -65,8 +66,8 @@
       <main class="auth-form-panel">
         <div class="auth-card">
           <div class="auth-tabs" role="tablist" aria-label="Account access">
-            <button type="button" role="tab" id="tab-signin" class="auth-tab is-active" aria-selected="true" aria-controls="panel-signin" data-i18n="auth.signInTab">Sign In</button>
-            <button type="button" role="tab" id="tab-register" class="auth-tab" aria-selected="false" aria-controls="panel-register" data-i18n="auth.registerTab">Register Supplier</button>
+            <button type="button" role="tab" id="tab-signin" class="auth-tab is-active" aria-selected="true" aria-controls="signin-form" data-i18n="auth.signInTab">Sign In</button>
+            <button type="button" role="tab" id="tab-register" class="auth-tab" aria-selected="false" aria-controls="register-form" data-i18n="auth.registerTab">Register Supplier</button>
           </div>
 
           <!-- Sign In Form -->
@@ -77,6 +78,7 @@
             </div>
 
             <div id="signin-error" class="form-alert is-error" hidden role="alert"></div>
+            <div id="signin-info" class="form-alert is-info" hidden role="status"></div>
 
             <div class="field">
               <label for="signin-email"><span data-i18n="auth.email">Work Email</span> <span class="req" aria-hidden="true">*</span></label>
@@ -91,28 +93,14 @@
               <input type="password" id="signin-password" name="password" autocomplete="current-password" required minlength="6" placeholder="••••••••">
             </div>
 
-            <button type="submit" class="btn btn-primary btn-full" data-i18n="auth.signInBtn">Sign In to MAXPort</button>
-
-            <div class="demo-access-box">
-              <p class="demo-access-title" data-i18n="auth.demoTitle">Quick Prototype Access</p>
-              <div class="demo-btn-grid">
-                <button type="button" class="btn btn-secondary demo-login-btn" data-demo-email="billing@karyamandiri.co.id">
-                  <span class="demo-role" data-i18n="auth.demoSupplier">Supplier Portal</span>
-                  <span class="demo-sub">PT Karya Mandiri Konstruksi</span>
-                </button>
-                <button type="button" class="btn btn-navy demo-login-btn" data-demo-email="finance@maxcellence.com.sg">
-                  <span class="demo-role" data-i18n="auth.demoAdmin">Company Admin</span>
-                  <span class="demo-sub">MAXcellence Finance Team</span>
-                </button>
-              </div>
-            </div>
+            <button type="submit" id="signin-submit-btn" class="btn btn-primary btn-full" data-i18n="auth.signInBtn">Sign In to MAXPort</button>
           </form>
 
           <!-- Register Supplier Form -->
           <form id="register-form" class="auth-form" method="post" aria-labelledby="tab-register" hidden novalidate>
             <div class="form-header-compact">
               <h2 data-i18n="auth.createTitle">Supplier Onboarding</h2>
-              <p class="muted" data-i18n="auth.createDesc">Create a vendor account to submit invoices to MAXcellence.</p>
+              <p class="muted" data-i18n="auth.createDesc">Create a vendor account to submit invoices for Amber Lombok Beach Resort.</p>
             </div>
 
             <div id="register-error" class="form-alert is-error" hidden role="alert"></div>
@@ -171,7 +159,7 @@
               <input type="password" id="reg-password" name="password" autocomplete="new-password" required minlength="6" placeholder="Min. 6 characters">
             </div>
 
-            <button type="submit" class="btn btn-primary btn-full" data-i18n="auth.createBtn">Create Supplier Account</button>
+            <button type="submit" id="register-submit-btn" class="btn btn-primary btn-full" data-i18n="auth.createBtn">Create Supplier Account</button>
           </form>
         </div>
       </main>
@@ -195,7 +183,8 @@
           </div>
           <div class="sidebar-brand-text">
             <span class="sidebar-wordmark"><strong>MAX</strong>cellence</span>
-            <span class="sidebar-sub">MAXPort™ Invoices</span>
+            <span class="sidebar-sub">MAXPort™</span>
+            <span class="sidebar-client" data-i18n="brand.forClient">For Amber Lombok Beach Resort</span>
           </div>
         </div>
         <button type="button" id="close-sidebar-btn" class="icon-btn sidebar-close-btn" aria-label="Close navigation">
@@ -210,16 +199,11 @@
       <nav id="sidebar-nav" class="sidebar-nav"></nav>
 
       <div class="sidebar-footer">
-        <div class="sidebar-switcher">
-          <p class="switcher-label" data-i18n="nav.demoSwitch">Switch Prototype Role</p>
-          <button type="button" id="quick-switch-role-btn" class="btn btn-sidebar-ghost btn-full"></button>
-        </div>
-
         <div class="sidebar-account">
-          <div class="account-avatar" id="sidebar-avatar">KM</div>
+          <div class="account-avatar" id="sidebar-avatar">MX</div>
           <div class="account-meta">
-            <span class="account-name" id="sidebar-user-name">PT Karya Mandiri</span>
-            <span class="account-email" id="sidebar-user-email">billing@karyamandiri.co.id</span>
+            <span class="account-name" id="sidebar-user-name">—</span>
+            <span class="account-email" id="sidebar-user-email">—</span>
           </div>
         </div>
         <button type="button" id="signout-btn" class="btn btn-sidebar-signout btn-full" data-i18n="nav.signOut">Sign Out</button>
