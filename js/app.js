@@ -1,4 +1,4 @@
-import { createTranslator } from './i18n.js';
+import { createTranslator } from './i18n.js?v=20261231b';
 import {
   supabase,
   getLang,
@@ -24,7 +24,7 @@ import {
   formatMultiCurrencyTotals,
   CURRENCIES,
   PPH_OPTIONS
-} from './store.js';
+} from './store.js?v=20261231b';
 
 const PRESET_BANKS = ['BCA', 'Bank Mandiri', 'BNI', 'BRI', 'CIMB Niaga', 'Permata Bank', 'OCBC NISP'];
 
