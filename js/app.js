@@ -13,6 +13,7 @@ import {
   createInvoice,
   updateInvoiceStatus,
   getPaperFileSignedUrl,
+  downloadPaperFile,
   getNotificationsForUser,
   markAllNotificationsRead,
   markNotificationRead,
@@ -589,7 +590,10 @@ function renderInvoicesDashboard(container, isAdmin) {
                     <span class="status-pill status-${esc(inv.status)}">${esc(t('status.' + inv.status))}</span>
                   </td>
                   <td class="text-right" data-label="${esc(t('invoice.colAction'))}">
-                    <button type="button" class="btn btn-secondary btn-sm inspect-inv-btn" data-inv-id="${esc(inv.id)}">${esc(t('invoice.inspect'))}</button>
+                    <div class="action-btn-group">
+                      ${isAdmin && inv.paperFilePath ? `<button type="button" class="btn btn-ghost btn-sm download-inv-btn" data-inv-id="${esc(inv.id)}">${esc(t('invoice.downloadShort'))}</button>` : ''}
+                      <button type="button" class="btn btn-secondary btn-sm inspect-inv-btn" data-inv-id="${esc(inv.id)}">${esc(t('invoice.inspect'))}</button>
+                    </div>
                   </td>
                 </tr>`
                 )
@@ -636,6 +640,13 @@ function renderInvoicesDashboard(container, isAdmin) {
 
   container.querySelectorAll('.inspect-inv-btn').forEach((btn) => {
     btn.addEventListener('click', () => openInvoiceModal(btn.dataset.invId));
+  });
+
+  container.querySelectorAll('.download-inv-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const inv = state.invoices.find((i) => i.id === btn.dataset.invId);
+      if (inv) handleDownloadOriginal(inv, btn);
+    });
   });
 }
 
@@ -1251,6 +1262,122 @@ function renderSuppliersView(container) {
   `;
 }
 
+// ==================== ADMIN DOWNLOAD & PRINT HELPERS ====================
+async function handleDownloadOriginal(inv, triggerBtn) {
+  if (!inv?.paperFilePath) {
+    showToast(t('invoice.downloadFailed'));
+    return;
+  }
+  const origText = triggerBtn ? triggerBtn.textContent : '';
+  if (triggerBtn) {
+    triggerBtn.disabled = true;
+    triggerBtn.textContent = t('invoice.downloading');
+  }
+  try {
+    const ext = inv.paperFileName?.includes('.')
+      ? inv.paperFileName.slice(inv.paperFileName.lastIndexOf('.'))
+      : (inv.paperFileType || '').includes('pdf')
+        ? '.pdf'
+        : '.png';
+    const fileName = `${inv.invoiceNo}_${inv.vendorName}${ext}`;
+    await downloadPaperFile(inv.paperFilePath, fileName);
+  } catch (err) {
+    showToast(err?.message || t('invoice.downloadFailed'));
+  } finally {
+    if (triggerBtn) {
+      triggerBtn.disabled = false;
+      triggerBtn.textContent = origText;
+    }
+  }
+}
+
+function printInvoiceSummary(inv) {
+  const cur = inv.currency || 'IDR';
+  const pphOpt = PPH_OPTIONS.find((p) => p.id === inv.pphType) || PPH_OPTIONS[0];
+  const win = window.open('', '_blank', 'width=860,height=920');
+  if (!win) return;
+
+  const rowsHtml = (inv.items || [])
+    .map(
+      (it) => `
+      <tr>
+        <td>${esc(it.desc)}</td>
+        <td style="text-align:right;font-family:monospace;">${it.qty} ${esc(it.unit)}</td>
+        <td style="text-align:right;font-family:monospace;">${esc(formatCurrency(it.unitPrice, cur))}</td>
+        <td style="text-align:right;font-family:monospace;">${esc(formatCurrency(it.qty * it.unitPrice, cur))}</td>
+      </tr>`
+    )
+    .join('');
+
+  win.document.write(`<!DOCTYPE html>
+<html lang="${state.lang}">
+<head>
+  <meta charset="UTF-8">
+  <title>${esc(inv.invoiceNo)} — MAXPort Invoice Summary</title>
+  <style>
+    body { font-family: "IBM Plex Sans", system-ui, sans-serif; color: #18191B; margin: 32px; line-height: 1.5; }
+    .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #18191B; padding-bottom: 14px; margin-bottom: 20px; }
+    .brand { font-size: 18px; font-weight: 600; }
+    .sub { font-size: 12px; color: #8E622B; margin-top: 2px; }
+    .meta { text-align: right; font-family: monospace; font-size: 12px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; background: #F7F4EE; padding: 14px; border-radius: 6px; margin-bottom: 18px; font-size: 13px; }
+    .lbl { font-size: 11px; color: #666; display: block; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 18px; font-size: 13px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid #DDD; text-align: left; }
+    th { background: #F2EEE6; font-weight: 600; font-size: 12px; }
+    .totals { width: 320px; margin-left: auto; font-size: 13px; }
+    .trow { display: flex; justify-content: space-between; padding: 5px 0; }
+    .trow.net { border-top: 2px solid #18191B; margin-top: 6px; padding-top: 8px; font-weight: 600; font-size: 15px; }
+    .note { margin-top: 16px; padding: 10px 12px; background: #F7F4EE; border-left: 3px solid #8E622B; font-size: 12px; }
+    @media print { body { margin: 16px; } }
+  </style>
+</head>
+<body>
+  <div class="head">
+    <div>
+      <div class="brand">MAXcellence · MAXPort™</div>
+      <div class="sub">${esc(t('brand.forClient'))}</div>
+    </div>
+    <div class="meta">
+      <div><strong>${esc(inv.invoiceNo)}</strong></div>
+      <div>Status: ${esc(t('status.' + inv.status))}</div>
+    </div>
+  </div>
+  <div class="grid">
+    <div><span class="lbl">${esc(t('vendor.legalName'))}</span><strong>${esc(inv.vendorName)} (${esc(inv.entityType)})</strong></div>
+    <div><span class="lbl">${esc(inv.taxIdType)}</span><strong style="font-family:monospace;">${esc(inv.taxId)}</strong></div>
+    <div><span class="lbl">${esc(t('invoice.invoiceDate'))}</span>${esc(formatDateDisplay(inv.invoiceDate))}</div>
+    <div><span class="lbl">${esc(t('invoice.dueDate'))}</span>${esc(formatDateDisplay(inv.dueDate))}</div>
+    <div><span class="lbl">${esc(t('invoice.paymentMethod'))}</span>${esc(inv.paymentMethod)} · ${esc(inv.bankName)}</div>
+    <div><span class="lbl">${esc(t('vendor.accountNo'))}</span><span style="font-family:monospace;">${esc(inv.accountNo)}</span> (${esc(inv.accountHolder)})</div>
+    ${inv.fakturPajak ? `<div><span class="lbl">No. Faktur Pajak</span><span style="font-family:monospace;">${esc(inv.fakturPajak)}</span></div>` : ''}
+    ${inv.poRef ? `<div><span class="lbl">PO / Project Ref</span><span style="font-family:monospace;">${esc(inv.poRef)}</span></div>` : ''}
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>${esc(t('invoice.itemDesc'))}</th>
+        <th style="text-align:right;">${esc(t('invoice.qty'))}</th>
+        <th style="text-align:right;">${esc(t('invoice.unitPrice'))}</th>
+        <th style="text-align:right;">${esc(t('invoice.lineTotal'))}</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+  <div class="totals">
+    <div class="trow"><span>${esc(t('invoice.subtotal'))}</span><span style="font-family:monospace;">${esc(formatCurrency(inv.subtotal, cur))}</span></div>
+    <div class="trow"><span>${esc(t('invoice.ppnLabel'))} (${inv.ppnRate}%)</span><span style="font-family:monospace;">${esc(formatCurrency(inv.ppnAmount, cur))}</span></div>
+    <div class="trow"><span>${esc(state.lang === 'id' ? pphOpt.labelId : pphOpt.labelEn)}</span><span style="font-family:monospace;">- ${esc(formatCurrency(inv.pphAmount, cur))}</span></div>
+    <div class="trow net"><span>${esc(t('invoice.netPayable'))} (${esc(cur)})</span><span style="font-family:monospace;">${esc(formatCurrency(inv.netPayable, cur))}</span></div>
+  </div>
+  ${inv.notes ? `<div class="note"><strong>Supplier note:</strong> ${esc(inv.notes)}</div>` : ''}
+  ${inv.reviewNote ? `<div class="note"><strong>Finance note:</strong> ${esc(inv.reviewNote)}</div>` : ''}
+  <script>window.onload = () => { window.print(); };<\/script>
+</body>
+</html>`);
+  win.document.close();
+}
+
 // ==================== INVOICE INSPECTION & APPROVAL MODAL ====================
 async function openInvoiceModal(invoiceId) {
   const inv = state.invoices.find((i) => i.id === invoiceId);
@@ -1336,6 +1463,7 @@ async function openInvoiceModal(invoiceId) {
               <button type="button" class="btn btn-navy btn-sm" data-set-status="approved">${esc(t('invoice.approveBtn'))}</button>
               <button type="button" class="btn btn-success btn-sm" data-set-status="paid">${esc(t('invoice.markPaidBtn'))}</button>
               <button type="button" class="btn btn-danger-outline btn-sm" data-set-status="rejected">${esc(t('invoice.rejectBtn'))}</button>
+              <button type="button" id="modal-print-pdf-btn" class="btn btn-secondary btn-sm">${esc(t('invoice.printPdf'))}</button>
             </div>
           </div>`
             : ''
@@ -1345,7 +1473,14 @@ async function openInvoiceModal(invoiceId) {
       <div class="paper-viewer-card">
         <div class="paper-viewer-header">
           <span>${esc(t('invoice.paperAttachment'))}</span>
-          ${paperSrc ? `<a href="${paperSrc}" target="_blank" rel="noopener" download="${esc(inv.paperFileName || inv.invoiceNo)}" class="text-btn">${esc(t('invoice.downloadPaper'))}</a>` : ''}
+          ${
+            paperSrc
+              ? `<div class="paper-viewer-actions">
+                  <a href="${paperSrc}" target="_blank" rel="noopener" class="text-btn">${esc(t('invoice.openTab'))}</a>
+                  <button type="button" id="modal-download-paper-btn" class="btn btn-secondary btn-sm">${esc(t('invoice.downloadPaper'))}</button>
+                </div>`
+              : ''
+          }
         </div>
         <div class="paper-viewer-stage">
           ${
@@ -1393,6 +1528,16 @@ async function openInvoiceModal(invoiceId) {
       }
     });
   });
+
+  const downloadPaperBtn = document.getElementById('modal-download-paper-btn');
+  if (downloadPaperBtn) {
+    downloadPaperBtn.addEventListener('click', () => handleDownloadOriginal(inv, downloadPaperBtn));
+  }
+
+  const printPdfBtn = document.getElementById('modal-print-pdf-btn');
+  if (printPdfBtn) {
+    printPdfBtn.addEventListener('click', () => printInvoiceSummary(inv));
+  }
 
   dialog.showModal();
 }
