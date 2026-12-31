@@ -84,7 +84,7 @@
           <!-- Sign In Form -->
           <form id="signin-form" class="auth-form" method="post" aria-labelledby="tab-signin" novalidate>
             <div class="form-header-compact">
-              <h2 data-i18n="auth.welcomeBack">Welcome back</h2>
+              <h2 data-i18n="auth.welcomeBack">Welcome Back</h2>
               <p class="muted" data-i18n="auth.signInDesc">Sign in with your Supplier or MAXcellence Finance account.</p>
             </div>
 
@@ -105,6 +105,9 @@
             </div>
 
             <button type="submit" id="signin-submit-btn" class="btn btn-primary btn-full" data-i18n="auth.signInBtn">Sign In to MAXPort</button>
+            <div class="auth-forgot-row">
+              <button type="button" id="forgot-pw-btn" class="text-btn" data-i18n="auth.forgotPassword">Forgot password?</button>
+            </div>
           </form>
 
           <!-- Register Supplier Form -->
@@ -293,6 +296,35 @@
       </div>
     </div>
     <div id="notif-modal-body" class="modal-body"></div>
+  </dialog>
+
+  <!-- ==================== SET NEW PASSWORD MODAL (RECOVERY) ==================== -->
+  <dialog id="reset-pw-modal" class="modal-dialog modal-sm" closedby="any" aria-labelledby="reset-pw-title">
+    <div class="modal-header">
+      <div>
+        <h1 id="reset-pw-title" class="modal-title" data-i18n="auth.resetTitle">Set New Password</h1>
+        <p class="modal-subtitle" data-i18n="auth.resetDesc">Choose a new password for your MAXPort™ account.</p>
+      </div>
+      <div class="modal-header-actions">
+        <button type="button" class="icon-btn modal-close-btn" data-close-modal="reset-pw-modal" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <form id="reset-pw-form" novalidate>
+        <div id="reset-pw-error" class="form-alert is-error" hidden role="alert"></div>
+        <div class="field">
+          <label for="new-password"><span data-i18n="auth.newPassword">New Password</span> <span class="req" aria-hidden="true">*</span></label>
+          <input type="password" id="new-password" name="newPassword" autocomplete="new-password" required minlength="6" placeholder="Min. 6 characters">
+        </div>
+        <div class="field">
+          <label for="confirm-password"><span data-i18n="auth.confirmPassword">Confirm New Password</span> <span class="req" aria-hidden="true">*</span></label>
+          <input type="password" id="confirm-password" name="confirmPassword" autocomplete="new-password" required minlength="6" placeholder="Re-enter password">
+        </div>
+        <button type="submit" id="reset-pw-submit-btn" class="btn btn-primary btn-full" data-i18n="auth.savePasswordBtn">Update Password</button>
+      </form>
+    </div>
   </dialog>
 
   <script type="module" src="js/app.js"></script>
