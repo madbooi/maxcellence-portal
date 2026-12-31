@@ -3,10 +3,13 @@
 
 export const translations = {
   en: {
+    brand: {
+      forClient: 'For Amber Lombok Beach Resort'
+    },
     auth: {
       portalTag: 'MAXPort™ · Supplier Billing Portal',
       headline: 'Clear invoices. Compliant tax records. Faster settlement.',
-      subcopy: 'Submit your Indonesian tax-compliant invoices, attach your original paper invoice scan, and track approval status directly with the MAXcellence finance team.',
+      subcopy: 'Submit your Indonesian tax-compliant invoices for Amber Lombok Beach Resort, attach your original paper invoice scan, and track approval status directly with the MAXcellence finance team.',
       hl1Title: 'Indonesian Tax Ready',
       hl1Desc: '16-digit NPWP / NIK (KTP), PPN 11%/12%, and PPh withholding calculated automatically.',
       hl2Title: 'Original Paper Verification',
@@ -26,11 +29,12 @@ export const translations = {
       demoSupplier: 'Supplier Portal',
       demoAdmin: 'Company Admin',
       createTitle: 'Supplier Onboarding',
-      createDesc: 'Create a vendor account to submit invoices to MAXcellence.',
+      createDesc: 'Create a vendor account to submit invoices for Amber Lombok Beach Resort.',
       createBtn: 'Create Supplier Account',
-      invalidCreds: 'Invalid email or password. Try one of the quick prototype accounts below.',
+      invalidCreds: 'Invalid email or password. Please check your credentials and try again.',
       emailExists: 'An account with this email already exists. Please sign in instead.',
-      accountCreated: 'Supplier account created! Welcome to MAXPort™.'
+      accountCreated: 'Supplier account created! Welcome to MAXPort™.',
+      confirmEmailNotice: 'Account created! Please check your email inbox and confirm your email address, then sign in.'
     },
     nav: {
       supplierPortal: 'SUPPLIER PORTAL',
@@ -105,7 +109,11 @@ export const translations = {
       pphLabel: 'PPh Withholding',
       netPayable: 'Net Payable',
       submitBtn: 'Submit Invoice & Notify MAXcellence',
+      submittingBtn: 'Uploading & Submitting...',
       paperRequired: 'Please upload your original paper invoice (PDF or image) before submitting.',
+      duplicateInvoice: 'You have already submitted an invoice with this number. Please use a unique invoice number.',
+      rejectReasonRequired: 'Please enter a rejection reason so the supplier knows what to fix.',
+      exportCsv: 'Export CSV',
       submittedToast: 'Invoice submitted! MAXcellence Finance has been notified.',
       colInvoice: 'Invoice',
       colVendor: 'Vendor & Tax ID',
@@ -163,10 +171,13 @@ export const translations = {
     }
   },
   id: {
+    brand: {
+      forClient: 'Untuk Amber Lombok Beach Resort'
+    },
     auth: {
       portalTag: 'MAXPort™ · Portal Tagihan Supplier',
       headline: 'Invoice rapi. Pajak sesuai regulasi. Pembayaran lebih cepat.',
-      subcopy: 'Kirim tagihan supplier sesuai ketentuan pajak Indonesia, unggah scan invoice asli, dan pantau status persetujuan langsung bersama tim keuangan MAXcellence.',
+      subcopy: 'Kirim tagihan supplier untuk Amber Lombok Beach Resort sesuai ketentuan pajak Indonesia, unggah scan invoice asli, dan pantau status persetujuan langsung bersama tim keuangan MAXcellence.',
       hl1Title: 'Sesuai Pajak Indonesia',
       hl1Desc: 'Format NPWP 16 digit / NIK (KTP), PPN 11%/12%, dan pemotongan PPh terhitung otomatis.',
       hl2Title: 'Verifikasi Invoice Fisik',
@@ -186,11 +197,12 @@ export const translations = {
       demoSupplier: 'Portal Supplier',
       demoAdmin: 'Admin Perusahaan',
       createTitle: 'Registrasi Supplier Baru',
-      createDesc: 'Buat akun vendor untuk mengirim invoice online ke MAXcellence.',
+      createDesc: 'Buat akun vendor untuk mengirim invoice untuk Amber Lombok Beach Resort.',
       createBtn: 'Buat Akun Supplier',
-      invalidCreds: 'Email atau kata sandi salah. Silakan coba akun cepat prototipe di bawah.',
+      invalidCreds: 'Email atau kata sandi salah. Silakan periksa kembali dan coba lagi.',
       emailExists: 'Email ini sudah terdaftar. Silakan masuk melalui tab Masuk.',
-      accountCreated: 'Akun supplier berhasil dibuat! Selamat datang di MAXPort™.'
+      accountCreated: 'Akun supplier berhasil dibuat! Selamat datang di MAXPort™.',
+      confirmEmailNotice: 'Akun berhasil dibuat! Silakan cek kotak masuk email Anda untuk konfirmasi sebelum masuk.'
     },
     nav: {
       supplierPortal: 'PORTAL SUPPLIER',
@@ -265,7 +277,11 @@ export const translations = {
       pphLabel: 'Potongan PPh',
       netPayable: 'Total Dibayarkan',
       submitBtn: 'Kirim Invoice & Beri Tahu MAXcellence',
+      submittingBtn: 'Mengunggah & Mengirim...',
       paperRequired: 'Mohon unggah scan invoice kertas asli (PDF atau gambar) terlebih dahulu.',
+      duplicateInvoice: 'Nomor invoice ini sudah pernah Anda kirim. Mohon gunakan nomor invoice yang berbeda.',
+      rejectReasonRequired: 'Mohon isi alasan penolakan agar supplier mengetahui perbaikan yang diperlukan.',
+      exportCsv: 'Ekspor CSV',
       submittedToast: 'Invoice terkirim! Tim Keuangan MAXcellence telah menerima notifikasi.',
       colInvoice: 'No. Invoice',
       colVendor: 'Vendor & NPWP/NIK',
