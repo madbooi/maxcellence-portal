@@ -131,6 +131,9 @@ function mapInvoice(row) {
     paperFilePath: row.paper_file_path,
     paperFileName: row.paper_file_name,
     paperFileType: row.paper_file_type,
+    paymentProofPath: row.payment_proof_path || null,
+    paymentProofName: row.payment_proof_name || null,
+    paymentProofType: row.payment_proof_type || null,
     status: row.status,
     reviewNote: row.review_note,
     createdAt: row.created_at,
@@ -222,6 +225,19 @@ export async function registerSupplier(payload) {
 
 export async function signOut() {
   await supabase.auth.signOut();
+}
+
+export async function requestPasswordReset(email) {
+  const redirectTo = `${window.location.origin}${window.location.pathname}`;
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
+  if (error) return { error: error.message };
+  return { ok: true };
+}
+
+export async function updatePassword(newPassword) {
+  const { error } = await supabase.auth.updateUser({ password: newPassword });
+  if (error) return { error: error.message };
+  return { ok: true };
 }
 
 export async function updateUserProfile(userId, updates) {
@@ -409,14 +425,39 @@ export async function createInvoice(invoiceData, file) {
   return record;
 }
 
-export async function updateInvoiceStatus(invoiceId, status, reviewNote) {
+export async function updateInvoiceStatus(invoiceId, status, reviewNote, paymentProofFile = null) {
+  const updatePayload = {
+    status,
+    review_note: reviewNote.trim(),
+    updated_at: new Date().toISOString()
+  };
+
+  if (paymentProofFile) {
+    const { data: existing, error: fetchErr } = await supabase
+      .from('invoices')
+      .select('supplier_id')
+      .eq('id', invoiceId)
+      .single();
+    if (fetchErr || !existing) throw fetchErr || new Error('Invoice not found.');
+
+    const safeName = paymentProofFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const proofPath = `${existing.supplier_id}/payment-proofs/${Date.now()}_${safeName}`;
+    const { error: uploadErr } = await supabase.storage
+      .from('paper-invoices')
+      .upload(proofPath, paymentProofFile, {
+        contentType: paymentProofFile.type || 'application/octet-stream',
+        upsert: false
+      });
+    if (uploadErr) throw uploadErr;
+
+    updatePayload.payment_proof_path = proofPath;
+    updatePayload.payment_proof_name = paymentProofFile.name;
+    updatePayload.payment_proof_type = paymentProofFile.type || 'application/pdf';
+  }
+
   const { data: updated, error } = await supabase
     .from('invoices')
-    .update({
-      status,
-      review_note: reviewNote.trim(),
-      updated_at: new Date().toISOString()
-    })
+    .update(updatePayload)
     .eq('id', invoiceId)
     .select('*')
     .single();
