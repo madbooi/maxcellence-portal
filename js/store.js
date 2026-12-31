@@ -275,6 +275,24 @@ export async function getPaperFileSignedUrl(filePath) {
   return data?.signedUrl || null;
 }
 
+export async function downloadPaperFile(filePath, downloadName = 'invoice.pdf') {
+  if (!filePath) throw new Error('No paper invoice file attached.');
+  const { data: blob, error } = await supabase.storage
+    .from('paper-invoices')
+    .download(filePath);
+  if (error || !blob) throw error || new Error('Failed to download file.');
+
+  const safeName = String(downloadName || 'invoice.pdf').replace(/[\\/:*?"<>|]+/g, '_');
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = safeName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 async function triggerEmailAlert(payload) {
   try {
     await supabase.functions.invoke('send-invoice-alert', { body: payload });
