@@ -42,7 +42,6 @@
 
   --font-display: "Montserrat", system-ui, -apple-system, sans-serif;
   --font-sans: "Lato", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --radius-sm: 6px;
   --radius-md: 10px;
@@ -90,9 +89,8 @@ body {
 }
 
 .tnum {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
 }
 
 .muted {
@@ -246,9 +244,8 @@ button, input, select, textarea {
   border: none;
   background: transparent;
   color: var(--ink-muted);
-  font-family: var(--font-mono);
   font-size: 0.75rem;
-  font-weight: 500;
+  font-weight: 700;
   padding: 0.25rem 0.6rem;
   border-radius: 4px;
   cursor: pointer;
@@ -332,9 +329,8 @@ button, input, select, textarea {
 
 .brand-kicker {
   margin: 0 0 0.75rem;
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  font-weight: 500;
+  font-size: 0.8125rem;
+  font-weight: 700;
   color: var(--bronze);
 }
 
@@ -382,8 +378,7 @@ button, input, select, textarea {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.75rem;
-  font-family: var(--font-mono);
-  font-size: 0.76rem;
+  font-size: 0.8rem;
   color: var(--ink-muted);
   border-top: 1px solid var(--border-subtle);
   padding-top: 1.25rem;
@@ -687,8 +682,7 @@ fieldset.form-section legend {
 }
 
 .sidebar-sub {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   color: #CCA672;
   font-weight: 500;
 }
@@ -768,9 +762,8 @@ fieldset.form-section legend {
 }
 
 .nav-count {
-  font-family: var(--font-mono);
   font-size: 0.72rem;
-  font-weight: 500;
+  font-weight: 700;
   padding: 0.1rem 0.45rem;
   border-radius: 4px;
   background: rgba(243, 239, 231, 0.1);
@@ -818,8 +811,8 @@ fieldset.form-section legend {
   background: var(--sidebar-raised);
   border: 1px solid rgba(243, 239, 231, 0.12);
   color: #E6D4B8;
-  font-family: var(--font-mono);
-  font-weight: 500;
+  font-family: var(--font-display);
+  font-weight: 600;
   font-size: 0.78rem;
   display: grid;
   place-items: center;
@@ -987,9 +980,10 @@ fieldset.form-section legend {
 }
 
 .kpi-value {
-  font-family: var(--font-mono);
-  font-size: 1.45rem;
-  font-weight: 500;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--ink-primary);
   line-height: 1.15;
   letter-spacing: -0.02em;
@@ -1266,9 +1260,10 @@ fieldset.form-section legend {
 }
 
 .calc-total-amount {
-  font-family: var(--font-mono);
-  font-size: 1.4rem;
-  font-weight: 500;
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
   color: var(--ink-primary);
 }
