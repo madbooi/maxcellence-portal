@@ -393,9 +393,11 @@ export async function createInvoice(invoiceData, file) {
   const emailSubject = `[MAXPort™ — Amber Lombok] New Invoice Received — ${record.vendorName} (${record.invoiceNo})`;
 
   // 3. Create in-app notification for MAXcellence Finance Admin
-  const { data: notifRow } = await supabase
+  const notifId = crypto.randomUUID();
+  await supabase
     .from('notifications')
     .insert({
+      id: notifId,
       target_role: 'admin',
       target_user_id: null,
       invoice_id: record.id,
@@ -405,13 +407,11 @@ export async function createInvoice(invoiceData, file) {
       body_id: bodyId,
       email_to: ADMIN_ALERT_EMAIL,
       email_subject: emailSubject
-    })
-    .select('id')
-    .single();
+    });
 
   // 4. Fire Edge Function email alert
   await triggerEmailAlert({
-    notificationId: notifRow?.id,
+    notificationId: notifId,
     to: ADMIN_ALERT_EMAIL,
     subject: emailSubject,
     title: titleEn,
@@ -486,9 +486,11 @@ export async function updateInvoiceStatus(invoiceId, status, reviewNote, payment
   const emailTo = supplier?.email || '';
   const emailSubject = `[MAXPort™ — Amber Lombok] ${statusMapEn[status]} — ${inv.invoiceNo}`;
 
-  const { data: notifRow } = await supabase
+  const notifId = crypto.randomUUID();
+  await supabase
     .from('notifications')
     .insert({
+      id: notifId,
       target_role: 'supplier',
       target_user_id: inv.supplierId,
       invoice_id: inv.id,
@@ -498,13 +500,11 @@ export async function updateInvoiceStatus(invoiceId, status, reviewNote, payment
       body_id: bodyId,
       email_to: emailTo,
       email_subject: emailSubject
-    })
-    .select('id')
-    .single();
+    });
 
   if (emailTo) {
     await triggerEmailAlert({
-      notificationId: notifRow?.id,
+      notificationId: notifId,
       to: emailTo,
       subject: emailSubject,
       title: titleEn,
