@@ -9,6 +9,8 @@ import {
   registerSupplier,
   updateUserProfile,
   signOut,
+  requestPasswordReset,
+  updatePassword,
   getInvoices,
   createInvoice,
   updateInvoiceStatus,
@@ -202,6 +204,74 @@ function initAuthHandlers() {
       submitBtn.disabled = false;
     }
   });
+
+  const forgotBtn = document.getElementById('forgot-pw-btn');
+  if (forgotBtn) {
+    forgotBtn.addEventListener('click', async () => {
+      const emailInput = document.getElementById('signin-email');
+      const errBox = document.getElementById('signin-error');
+      const infoBox = document.getElementById('signin-info');
+      errBox.hidden = true;
+      infoBox.hidden = true;
+      const email = emailInput.value.trim();
+      if (!email || !emailInput.checkValidity()) {
+        errBox.textContent = t('auth.forgotEnterEmail');
+        errBox.hidden = false;
+        emailInput.focus();
+        return;
+      }
+      forgotBtn.disabled = true;
+      try {
+        const res = await requestPasswordReset(email);
+        if (res.error) {
+          errBox.textContent = res.error;
+          errBox.hidden = false;
+        } else {
+          infoBox.textContent = t('auth.forgotSent');
+          infoBox.hidden = false;
+        }
+      } finally {
+        forgotBtn.disabled = false;
+      }
+    });
+  }
+
+  const resetForm = document.getElementById('reset-pw-form');
+  if (resetForm) {
+    resetForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('reset-pw-error');
+      errEl.hidden = true;
+      const pw1 = document.getElementById('new-password').value;
+      const pw2 = document.getElementById('confirm-password').value;
+      if (pw1.length < 6) {
+        resetForm.reportValidity();
+        return;
+      }
+      if (pw1 !== pw2) {
+        errEl.textContent = t('auth.passwordMismatch');
+        errEl.hidden = false;
+        return;
+      }
+      const btn = document.getElementById('reset-pw-submit-btn');
+      btn.disabled = true;
+      try {
+        const res = await updatePassword(pw1);
+        if (res.error) {
+          errEl.textContent = res.error;
+          errEl.hidden = false;
+          return;
+        }
+        document.getElementById('reset-pw-modal').close();
+        resetForm.reset();
+        showToast(t('auth.passwordUpdated'));
+        const user = await getSessionUser();
+        if (user) await enterApp(user);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
 
   registerForm.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -1391,6 +1461,7 @@ async function openInvoiceModal(invoiceId) {
   pill.textContent = t('status.' + inv.status);
 
   const paperSrc = await getPaperFileSignedUrl(inv.paperFilePath);
+  const proofSrc = inv.paymentProofPath ? await getPaperFileSignedUrl(inv.paymentProofPath) : null;
   const isAdmin = state.user.role === 'admin';
   const cur = inv.currency || 'IDR';
   const pphOpt = PPH_OPTIONS.find((p) => p.id === inv.pphType) || PPH_OPTIONS[0];
@@ -1448,6 +1519,20 @@ async function openInvoiceModal(invoiceId) {
 
         ${inv.notes ? `<p class="muted" style="font-size:0.86rem; margin-top:0.85rem;"><strong>Supplier note:</strong> ${esc(inv.notes)}</p>` : ''}
         ${inv.reviewNote ? `<p style="font-size:0.86rem; margin-top:0.65rem; padding:0.7rem 0.9rem; background:var(--bronze-soft); border-radius:var(--radius-sm);"><strong>Finance note:</strong> ${esc(inv.reviewNote)}</p>` : ''}
+        ${
+          inv.paymentProofPath
+            ? `<div class="payment-proof-bar">
+                <div>
+                  <strong>${esc(t('invoice.paymentProofTitle'))}</strong>
+                  <span class="cell-sub">${esc(inv.paymentProofName || 'transfer-receipt')}</span>
+                </div>
+                <div class="paper-viewer-actions">
+                  ${proofSrc ? `<a href="${proofSrc}" target="_blank" rel="noopener" class="text-btn">${esc(t('invoice.openTab'))}</a>` : ''}
+                  <button type="button" id="modal-download-proof-btn" class="btn btn-secondary btn-sm">${esc(t('invoice.downloadProof'))}</button>
+                </div>
+              </div>`
+            : ''
+        }
         ${!isAdmin && inv.status === 'rejected' ? `<p class="form-alert is-error" style="margin-top:0.75rem; margin-bottom:0;">${esc(t('invoice.rejectedHint'))}</p>` : ''}
 
         ${
@@ -1455,9 +1540,13 @@ async function openInvoiceModal(invoiceId) {
             ? `
           <div class="admin-action-box">
             <div id="admin-action-err" class="form-alert is-error" hidden role="alert"></div>
-            <div class="field" style="margin-bottom:0;">
+            <div class="field" style="margin-bottom:0.75rem;">
               <label for="admin-review-note">${esc(t('invoice.reviewNote'))}</label>
               <textarea id="admin-review-note" rows="2" placeholder="${esc(t('invoice.reviewNotePlaceholder'))}">${esc(inv.reviewNote || '')}</textarea>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="admin-payment-proof">${esc(t('invoice.paymentProofLabel'))}</label>
+              <input type="file" id="admin-payment-proof" accept=".pdf,image/png,image/jpeg,image/webp">
             </div>
             <div class="admin-action-buttons">
               <button type="button" class="btn btn-navy btn-sm" data-set-status="approved">${esc(t('invoice.approveBtn'))}</button>
@@ -1514,7 +1603,9 @@ async function openInvoiceModal(invoiceId) {
 
       btn.disabled = true;
       try {
-        await updateInvoiceStatus(inv.id, nextStatus, note);
+        const proofInput = document.getElementById('admin-payment-proof');
+        const proofFile = proofInput?.files?.[0] || null;
+        await updateInvoiceStatus(inv.id, nextStatus, note, proofFile);
         await refreshData();
         dialog.close();
         showToast(t('invoice.statusUpdated'));
@@ -1532,6 +1623,26 @@ async function openInvoiceModal(invoiceId) {
   const downloadPaperBtn = document.getElementById('modal-download-paper-btn');
   if (downloadPaperBtn) {
     downloadPaperBtn.addEventListener('click', () => handleDownloadOriginal(inv, downloadPaperBtn));
+  }
+
+  const downloadProofBtn = document.getElementById('modal-download-proof-btn');
+  if (downloadProofBtn) {
+    downloadProofBtn.addEventListener('click', async () => {
+      const origText = downloadProofBtn.textContent;
+      downloadProofBtn.disabled = true;
+      downloadProofBtn.textContent = t('invoice.downloading');
+      try {
+        const ext = inv.paymentProofName?.includes('.')
+          ? inv.paymentProofName.slice(inv.paymentProofName.lastIndexOf('.'))
+          : '.pdf';
+        await downloadPaperFile(inv.paymentProofPath, `${inv.invoiceNo}_PaymentProof${ext}`);
+      } catch (err) {
+        showToast(err?.message || t('invoice.downloadFailed'));
+      } finally {
+        downloadProofBtn.disabled = false;
+        downloadProofBtn.textContent = origText;
+      }
+    });
   }
 
   const printPdfBtn = document.getElementById('modal-print-pdf-btn');
@@ -1615,6 +1726,13 @@ setupDialogFallbacks();
 initAuthHandlers();
 initShellHandlers();
 applyStaticI18n();
+
+supabase.auth.onAuthStateChange((event) => {
+  if (event === 'PASSWORD_RECOVERY') {
+    const dlg = document.getElementById('reset-pw-modal');
+    if (dlg && !dlg.open) dlg.showModal();
+  }
+});
 
 (async function bootstrap() {
   const user = await getSessionUser();
