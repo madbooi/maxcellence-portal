@@ -24,7 +24,7 @@ import {
   formatMultiCurrencyTotals,
   CURRENCIES,
   PPH_OPTIONS
-} from './store.js?v=20261231d';
+} from './store.js?v=20261231e';
 
 const PRESET_BANKS = ['BCA', 'Bank Mandiri', 'BNI', 'BRI', 'CIMB Niaga', 'Permata Bank', 'OCBC NISP'];
 
@@ -184,24 +184,32 @@ function initAuthHandlers() {
     const infoBox = document.getElementById('signin-info');
     errBox.hidden = true;
     infoBox.hidden = true;
+    const emailInput = document.getElementById('signin-email');
+    emailInput.value = emailInput.value.trim();
     if (!signInForm.checkValidity()) {
       signInForm.reportValidity();
       return;
     }
     const submitBtn = document.getElementById('signin-submit-btn');
+    const origBtnText = submitBtn.textContent;
     submitBtn.disabled = true;
+    submitBtn.textContent = state.lang === 'id' ? 'Memproses...' : 'Signing in...';
     try {
-      const email = document.getElementById('signin-email').value;
+      const email = emailInput.value;
       const password = document.getElementById('signin-password').value;
       const res = await signIn(email, password);
       if (res.error || !res.user) {
-        errBox.textContent = res.error === 'Invalid login credentials' ? t('auth.invalidCreds') : res.error;
+        errBox.textContent = res.error === 'Invalid login credentials' ? t('auth.invalidCreds') : (res.error || t('auth.invalidCreds'));
         errBox.hidden = false;
         return;
       }
       await enterApp(res.user);
+    } catch (err) {
+      errBox.textContent = err?.message || 'Unable to sign in. Please try again.';
+      errBox.hidden = false;
     } finally {
       submitBtn.disabled = false;
+      submitBtn.textContent = origBtnText;
     }
   });
 
@@ -301,6 +309,9 @@ function initAuthHandlers() {
       }
       showToast(t('auth.accountCreated'));
       await enterApp(res.user);
+    } catch (err) {
+      errBox.textContent = err?.message || 'Registration failed. Please try again.';
+      errBox.hidden = false;
     } finally {
       submitBtn.disabled = false;
     }
@@ -308,23 +319,27 @@ function initAuthHandlers() {
 }
 
 function subscribeRealtime() {
-  if (state.realtimeChannel) {
-    supabase.removeChannel(state.realtimeChannel);
-    state.realtimeChannel = null;
+  try {
+    if (state.realtimeChannel) {
+      supabase.removeChannel(state.realtimeChannel);
+      state.realtimeChannel = null;
+    }
+    if (!state.user) return;
+    state.realtimeChannel = supabase
+      .channel('maxport-live-notifs')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'notifications' },
+        async () => {
+          await refreshData();
+          updateNotificationBadge();
+          if (state.view === 'invoices') renderWorkspace();
+        }
+      )
+      .subscribe();
+  } catch {
+    // Non-blocking: realtime alerts should never prevent sign-in
   }
-  if (!state.user) return;
-  state.realtimeChannel = supabase
-    .channel('maxport-live-notifs')
-    .on(
-      'postgres_changes',
-      { event: 'INSERT', schema: 'public', table: 'notifications' },
-      async () => {
-        await refreshData();
-        updateNotificationBadge();
-        if (state.view === 'invoices') renderWorkspace();
-      }
-    )
-    .subscribe();
 }
 
 async function refreshData() {
