@@ -476,7 +476,31 @@ export async function createInvoice(invoiceData, file) {
   return record;
 }
 
-export async function updateInvoiceStatus(invoiceId, status, reviewNote, paymentProofFile = null) {
+export async function getInternalNote(invoiceId) {
+  if (!invoiceId) return '';
+  const { data, error } = await supabase
+    .from('invoice_internal_notes')
+    .select('note')
+    .eq('invoice_id', invoiceId)
+    .maybeSingle();
+  if (error || !data) return '';
+  return data.note || '';
+}
+
+export async function saveInternalNote(invoiceId, note) {
+  const { data: { session } } = await supabase.auth.getSession();
+  const { error } = await supabase
+    .from('invoice_internal_notes')
+    .upsert({
+      invoice_id: invoiceId,
+      note: String(note || '').trim(),
+      updated_by: session?.user?.id || null,
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'invoice_id' });
+  if (error) throw error;
+}
+
+export async function updateInvoiceStatus(invoiceId, status, reviewNote, paymentProofFile = null, internalNote = null) {
   const updatePayload = {
     status,
     review_note: reviewNote.trim(),
@@ -516,6 +540,12 @@ export async function updateInvoiceStatus(invoiceId, status, reviewNote, payment
 
   if (error) throw error;
   const inv = mapInvoice(updated);
+
+  // Persist private Admin -> Owner note if provided (strictly hidden from supplier via RLS)
+  const cleanInternalNote = typeof internalNote === 'string' ? internalNote.trim() : '';
+  if (typeof internalNote === 'string' && cleanInternalNote.length > 0) {
+    await saveInternalNote(invoiceId, cleanInternalNote);
+  }
 
   const statusMapEn = {
     approved: 'Approved by Admin (Pending Owner)',
@@ -582,8 +612,12 @@ export async function updateInvoiceStatus(invoiceId, status, reviewNote, payment
     const ownerNotifId = crypto.randomUUID();
     const oTitleEn = `Awaiting Payment Approval: ${inv.invoiceNo}`;
     const oTitleId = `Menunggu Persetujuan Bayar: ${inv.invoiceNo}`;
-    const oBodyEn = `Admin verified ${inv.invoiceNo} from ${inv.vendorName} (${amountLabel}, due ${inv.dueDate}). Ready for Owner payment approval.`;
-    const oBodyId = `Admin telah memverifikasi ${inv.invoiceNo} dari ${inv.vendorName} (${amountLabel}, jatuh tempo ${inv.dueDate}). Menunggu persetujuan pembayaran dari Owner.`;
+    const oBodyEn = cleanInternalNote
+      ? `Admin verified ${inv.invoiceNo} from ${inv.vendorName} (${amountLabel}, due ${inv.dueDate}). Private note from Admin: "${cleanInternalNote}"`
+      : `Admin verified ${inv.invoiceNo} from ${inv.vendorName} (${amountLabel}, due ${inv.dueDate}). Ready for Owner payment approval.`;
+    const oBodyId = cleanInternalNote
+      ? `Admin telah memverifikasi ${inv.invoiceNo} dari ${inv.vendorName} (${amountLabel}, jatuh tempo ${inv.dueDate}). Catatan privat Admin: "${cleanInternalNote}"`
+      : `Admin telah memverifikasi ${inv.invoiceNo} dari ${inv.vendorName} (${amountLabel}, jatuh tempo ${inv.dueDate}). Menunggu persetujuan pembayaran dari Owner.`;
     const oSubject = `[MAXPort™ — Owner Approval Needed] ${inv.vendorName} (${inv.invoiceNo})`;
 
     await supabase.from('notifications').insert({
