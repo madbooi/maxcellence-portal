@@ -1,4 +1,4 @@
-import { createTranslator } from './i18n.js?v=20270101c';
+import { createTranslator } from './i18n.js?v=20270101d';
 import {
   supabase,
   getLang,
@@ -14,6 +14,8 @@ import {
   getInvoices,
   createInvoice,
   updateInvoiceStatus,
+  getInternalNote,
+  saveInternalNote,
   getPaperFileSignedUrl,
   downloadPaperFile,
   getNotificationsForUser,
@@ -24,7 +26,7 @@ import {
   formatMultiCurrencyTotals,
   CURRENCIES,
   PPH_OPTIONS
-} from './store.js?v=20270101c';
+} from './store.js?v=20270101d';
 
 const PRESET_BANKS = ['BCA', 'Bank Mandiri', 'BNI', 'BRI', 'CIMB Niaga', 'Permata Bank', 'OCBC NISP'];
 
@@ -1514,10 +1516,13 @@ async function openInvoiceModal(invoiceId) {
   pill.className = `status-pill status-${inv.status}`;
   pill.textContent = t('status.' + inv.status);
 
-  const paperSrc = await getPaperFileSignedUrl(inv.paperFilePath);
-  const proofSrc = inv.paymentProofPath ? await getPaperFileSignedUrl(inv.paymentProofPath) : null;
   const isAdmin = state.user.role === 'admin';
   const isOwner = state.user.role === 'owner';
+  const [paperSrc, proofSrc, internalNote] = await Promise.all([
+    getPaperFileSignedUrl(inv.paperFilePath),
+    inv.paymentProofPath ? getPaperFileSignedUrl(inv.paymentProofPath) : Promise.resolve(null),
+    isAdmin || isOwner ? getInternalNote(inv.id) : Promise.resolve('')
+  ]);
   const cur = inv.currency || 'IDR';
   const pphOpt = PPH_OPTIONS.find((p) => p.id === inv.pphType) || PPH_OPTIONS[0];
   const isPdf = (inv.paperFileType || '').includes('pdf');
@@ -1575,6 +1580,17 @@ async function openInvoiceModal(invoiceId) {
         ${inv.notes ? `<p class="muted" style="font-size:0.86rem; margin-top:0.85rem;"><strong>Supplier note:</strong> ${esc(inv.notes)}</p>` : ''}
         ${inv.reviewNote ? `<p style="font-size:0.86rem; margin-top:0.65rem; padding:0.7rem 0.9rem; background:var(--bronze-soft); border-radius:var(--radius-sm);"><strong>Finance note:</strong> ${esc(inv.reviewNote)}</p>` : ''}
         ${
+          (isOwner || isAdmin) && internalNote
+            ? `<div class="internal-note-box">
+                <div class="internal-note-head">
+                  <strong>${esc(t('invoice.internalNoteFromAdmin'))}</strong>
+                  <span class="private-tag">${esc(t('invoice.internalNoteBadge'))}</span>
+                </div>
+                <div>${esc(internalNote)}</div>
+              </div>`
+            : ''
+        }
+        ${
           inv.paymentProofPath
             ? `<div class="payment-proof-bar">
                 <div>
@@ -1628,6 +1644,18 @@ async function openInvoiceModal(invoiceId) {
                 : ''
             }
             ${
+              inv.status === 'submitted' || inv.status === 'approved'
+                ? `
+              <div class="field" style="margin-bottom:0.75rem;">
+                <div class="label-row">
+                  <label for="admin-internal-note">${esc(t('invoice.internalNoteLabel'))}</label>
+                  <span class="private-tag">${esc(t('invoice.internalNoteBadge'))}</span>
+                </div>
+                <textarea id="admin-internal-note" rows="2" placeholder="${esc(t('invoice.internalNotePlaceholder'))}">${esc(internalNote || '')}</textarea>
+              </div>`
+                : ''
+            }
+            ${
               inv.status === 'approved_to_pay'
                 ? `
               <div class="field" style="margin-bottom:0;">
@@ -1641,6 +1669,7 @@ async function openInvoiceModal(invoiceId) {
               ${inv.status === 'approved_to_pay' ? `<button type="button" class="btn btn-success btn-sm" data-set-status="paid">${esc(t('invoice.markPaidBtn'))}</button>` : ''}
               ${inv.status === 'submitted' || inv.status === 'approved' ? `<button type="button" class="btn btn-success btn-sm" disabled title="${esc(t('invoice.awaitingOwnerNotice'))}">${esc(t('invoice.markPaidBtn'))}</button>` : ''}
               ${inv.status === 'submitted' || inv.status === 'approved' ? `<button type="button" class="btn btn-danger-outline btn-sm" data-set-status="rejected">${esc(t('invoice.rejectBtn'))}</button>` : ''}
+              ${inv.status === 'submitted' || inv.status === 'approved' ? `<button type="button" id="modal-save-internal-note-btn" class="btn btn-secondary btn-sm">${esc(t('invoice.saveInternalNoteBtn'))}</button>` : ''}
               <button type="button" id="modal-print-pdf-btn" class="btn btn-secondary btn-sm">${esc(t('invoice.printPdf'))}</button>
             </div>
           </div>`
@@ -1694,7 +1723,9 @@ async function openInvoiceModal(invoiceId) {
       try {
         const proofInput = document.getElementById('admin-payment-proof');
         const proofFile = proofInput?.files?.[0] || null;
-        await updateInvoiceStatus(inv.id, nextStatus, note, proofFile);
+        const internalNoteEl = document.getElementById('admin-internal-note');
+        const internalNoteVal = internalNoteEl ? internalNoteEl.value : null;
+        await updateInvoiceStatus(inv.id, nextStatus, note, proofFile, internalNoteVal);
         await refreshData();
         dialog.close();
         showToast(t('invoice.statusUpdated'));
@@ -1730,6 +1761,27 @@ async function openInvoiceModal(invoiceId) {
       } finally {
         downloadProofBtn.disabled = false;
         downloadProofBtn.textContent = origText;
+      }
+    });
+  }
+
+  const saveInternalBtn = document.getElementById('modal-save-internal-note-btn');
+  if (saveInternalBtn) {
+    saveInternalBtn.addEventListener('click', async () => {
+      const noteEl = document.getElementById('admin-internal-note');
+      const errEl = document.getElementById('admin-action-err');
+      if (errEl) errEl.hidden = true;
+      saveInternalBtn.disabled = true;
+      try {
+        await saveInternalNote(inv.id, noteEl?.value || '');
+        showToast(t('invoice.internalNoteSaved'));
+        openInvoiceModal(inv.id);
+      } catch (err) {
+        if (errEl) {
+          errEl.textContent = err?.message || 'Could not save private note.';
+          errEl.hidden = false;
+        }
+        saveInternalBtn.disabled = false;
       }
     });
   }
