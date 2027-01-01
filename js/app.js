@@ -1,4 +1,4 @@
-import { createTranslator } from './i18n.js?v=20261231c';
+import { createTranslator } from './i18n.js?v=20270101b';
 import {
   supabase,
   getLang,
@@ -24,7 +24,7 @@ import {
   formatMultiCurrencyTotals,
   CURRENCIES,
   PPH_OPTIONS
-} from './store.js?v=20270101a';
+} from './store.js?v=20270101b';
 
 const PRESET_BANKS = ['BCA', 'Bank Mandiri', 'BNI', 'BRI', 'CIMB Niaga', 'Permata Bank', 'OCBC NISP'];
 
@@ -355,7 +355,7 @@ async function refreshData() {
 async function enterApp(user) {
   state.user = user;
   state.view = 'invoices';
-  state.statusFilter = 'all';
+  state.statusFilter = user.role === 'owner' ? 'approved' : 'all';
   state.searchQuery = '';
   document.getElementById('auth-view').hidden = true;
   document.getElementById('app-shell').hidden = false;
@@ -423,12 +423,16 @@ function renderSidebar() {
   const user = state.user;
   if (!user) return;
   const isAdmin = user.role === 'admin';
-  const pendingCount = state.invoices.filter((i) => i.status === 'submitted').length;
+  const isOwner = user.role === 'owner';
+  const pendingAdminCount = state.invoices.filter((i) => i.status === 'submitted' || i.status === 'approved_to_pay').length;
+  const pendingOwnerCount = state.invoices.filter((i) => i.status === 'approved').length;
   const myInvoicesCount = state.invoices.length;
 
   document.getElementById('sidebar-role-label').textContent = isAdmin
     ? t('nav.companyAdmin')
-    : t('nav.supplierPortal');
+    : isOwner
+      ? t('nav.ownerPortal')
+      : t('nav.supplierPortal');
 
   const initials = (user.vendorName || 'MX')
     .replace(/^(PT|CV|UD)\s+/i, '')
@@ -443,18 +447,22 @@ function renderSidebar() {
   document.getElementById('sidebar-user-email').textContent = user.email;
 
   const cta = document.getElementById('topbar-new-invoice-btn');
-  cta.hidden = isAdmin || state.view === 'submit';
+  cta.hidden = isAdmin || isOwner || state.view === 'submit';
 
   const navItems = isAdmin
     ? [
-        { id: 'invoices', label: t('nav.incomingInvoices'), count: pendingCount || null },
+        { id: 'invoices', label: t('nav.incomingInvoices'), count: pendingAdminCount || null },
         { id: 'suppliers', label: t('nav.suppliersDir'), count: state.suppliers.length || null }
       ]
-    : [
-        { id: 'invoices', label: t('nav.myInvoices'), count: myInvoicesCount || null },
-        { id: 'submit', label: t('nav.submitInvoice'), count: null },
-        { id: 'profile', label: t('nav.vendorProfile'), count: null }
-      ];
+    : isOwner
+      ? [
+          { id: 'invoices', label: t('nav.ownerQueue'), count: pendingOwnerCount || null }
+        ]
+      : [
+          { id: 'invoices', label: t('nav.myInvoices'), count: myInvoicesCount || null },
+          { id: 'submit', label: t('nav.submitInvoice'), count: null },
+          { id: 'profile', label: t('nav.vendorProfile'), count: null }
+        ];
 
   const nav = document.getElementById('sidebar-nav');
   nav.innerHTML = navItems
@@ -519,8 +527,12 @@ function renderWorkspace() {
     } else {
       titleEl.textContent = t('invoice.pageTitleAdmin');
       subEl.textContent = `${t('brand.forClient')} · ${t('invoice.pageSubAdmin')}`;
-      renderInvoicesDashboard(main, true);
+      renderInvoicesDashboard(main, 'admin');
     }
+  } else if (state.user.role === 'owner') {
+    titleEl.textContent = t('invoice.pageTitleOwner');
+    subEl.textContent = `${t('brand.forClient')} · ${t('invoice.pageSubOwner')}`;
+    renderInvoicesDashboard(main, 'owner');
   } else {
     if (state.view === 'submit') {
       titleEl.textContent = t('invoice.pageTitleSubmit');
@@ -533,7 +545,7 @@ function renderWorkspace() {
     } else {
       titleEl.textContent = t('invoice.pageTitleMine');
       subEl.textContent = `${t('brand.forClient')} · ${t('invoice.pageSubMine')}`;
-      renderInvoicesDashboard(main, false);
+      renderInvoicesDashboard(main, 'supplier');
     }
   }
 }
@@ -569,9 +581,17 @@ function exportInvoicesCSV(rows) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-// ==================== INVOICES DASHBOARD (SUPPLIER & ADMIN) ====================
-function renderInvoicesDashboard(container, isAdmin) {
-  const scoped = state.invoices;
+// ==================== INVOICES DASHBOARD (SUPPLIER, ADMIN & OWNER) ====================
+function renderInvoicesDashboard(container, role) {
+  const isAdmin = role === 'admin';
+  const isOwner = role === 'owner';
+  const scoped = isOwner
+    ? state.invoices.filter((i) => i.status === 'approved' || i.status === 'approved_to_pay')
+    : state.invoices;
+
+  if (isOwner && state.statusFilter !== 'approved' && state.statusFilter !== 'approved_to_pay') {
+    state.statusFilter = 'approved';
+  }
 
   const filtered = scoped.filter((inv) => {
     const matchStatus = state.statusFilter === 'all' || inv.status === state.statusFilter;
@@ -584,36 +604,56 @@ function renderInvoicesDashboard(container, isAdmin) {
     return matchStatus && matchQuery;
   });
 
-  const pending = scoped.filter((i) => i.status === 'submitted');
-  const approved = scoped.filter((i) => i.status === 'approved');
-  const paid = scoped.filter((i) => i.status === 'paid');
-  const outstandingList = [...pending, ...approved];
+  const pending = state.invoices.filter((i) => i.status === 'submitted');
+  const approved = state.invoices.filter((i) => i.status === 'approved');
+  const approvedToPay = state.invoices.filter((i) => i.status === 'approved_to_pay');
+  const paid = state.invoices.filter((i) => i.status === 'paid');
+  const outstandingList = [...pending, ...approved, ...approvedToPay];
 
-  const statuses = ['all', 'submitted', 'approved', 'paid', 'rejected'];
+  const statuses = isOwner
+    ? ['approved', 'approved_to_pay']
+    : ['all', 'submitted', 'approved', 'approved_to_pay', 'paid', 'rejected'];
+
+  const kpiHtml = isOwner
+    ? `
+      <section class="kpi-grid is-owner-grid" aria-label="Summary metrics">
+        <div class="kpi-card is-accent">
+          <span class="kpi-label">${esc(t('kpi.ownerPending'))}</span>
+          <span class="kpi-value tnum">${approved.length}</span>
+          <span class="kpi-meta tnum">${esc(formatMultiCurrencyTotals(approved))}</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">${esc(t('kpi.ownerReadyToPay'))}</span>
+          <span class="kpi-value tnum">${approvedToPay.length}</span>
+          <span class="kpi-meta tnum">${esc(formatMultiCurrencyTotals(approvedToPay))}</span>
+        </div>
+      </section>`
+    : `
+      <section class="kpi-grid" aria-label="Summary metrics">
+        <div class="kpi-card is-accent">
+          <span class="kpi-label">${esc(t('kpi.pendingReview'))}</span>
+          <span class="kpi-value tnum">${pending.length}</span>
+          <span class="kpi-meta tnum">${esc(formatMultiCurrencyTotals(pending))}</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">${esc(t('kpi.approvedUnpaid'))}</span>
+          <span class="kpi-value tnum">${approved.length + approvedToPay.length}</span>
+          <span class="kpi-meta tnum">${esc(formatMultiCurrencyTotals([...approved, ...approvedToPay]))}</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">${esc(t('kpi.paidSettled'))}</span>
+          <span class="kpi-value tnum">${paid.length}</span>
+          <span class="kpi-meta tnum">${esc(formatMultiCurrencyTotals(paid))}</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">${esc(t('kpi.outstanding'))}</span>
+          <span class="kpi-value tnum" style="font-size:1.25rem;">${esc(formatMultiCurrencyTotals(outstandingList))}</span>
+          <span class="kpi-meta">${scoped.length} ${esc(t('kpi.totalInvoices').toLowerCase())}</span>
+        </div>
+      </section>`;
 
   container.innerHTML = `
-    <section class="kpi-grid" aria-label="Summary metrics">
-      <div class="kpi-card is-accent">
-        <span class="kpi-label">${esc(t('kpi.pendingReview'))}</span>
-        <span class="kpi-value tnum">${pending.length}</span>
-        <span class="kpi-meta tnum">${esc(formatMultiCurrencyTotals(pending))}</span>
-      </div>
-      <div class="kpi-card">
-        <span class="kpi-label">${esc(t('kpi.approvedUnpaid'))}</span>
-        <span class="kpi-value tnum">${approved.length}</span>
-        <span class="kpi-meta tnum">${esc(formatMultiCurrencyTotals(approved))}</span>
-      </div>
-      <div class="kpi-card">
-        <span class="kpi-label">${esc(t('kpi.paidSettled'))}</span>
-        <span class="kpi-value tnum">${paid.length}</span>
-        <span class="kpi-meta tnum">${esc(formatMultiCurrencyTotals(paid))}</span>
-      </div>
-      <div class="kpi-card">
-        <span class="kpi-label">${esc(t('kpi.outstanding'))}</span>
-        <span class="kpi-value tnum" style="font-size:1.25rem;">${esc(formatMultiCurrencyTotals(outstandingList))}</span>
-        <span class="kpi-meta">${scoped.length} ${esc(t('kpi.totalInvoices').toLowerCase())}</span>
-      </div>
-    </section>
+    ${kpiHtml}
 
     <section class="panel">
       <div class="panel-header">
@@ -630,7 +670,7 @@ function renderInvoicesDashboard(container, isAdmin) {
         <search class="filter-bar">
           <input type="search" id="invoice-search" class="search-input" value="${esc(state.searchQuery)}" placeholder="${esc(t('invoice.searchPlaceholder'))}" aria-label="${esc(t('invoice.searchPlaceholder'))}">
           ${isAdmin && filtered.length > 0 ? `<button type="button" id="export-csv-btn" class="btn btn-secondary btn-sm">${esc(t('invoice.exportCsv'))}</button>` : ''}
-          ${!isAdmin ? `<button type="button" id="dash-new-inv-btn" class="btn btn-primary btn-sm">+ ${esc(t('nav.submitInvoice'))}</button>` : ''}
+          ${!isAdmin && !isOwner ? `<button type="button" id="dash-new-inv-btn" class="btn btn-primary btn-sm">+ ${esc(t('nav.submitInvoice'))}</button>` : ''}
         </search>
       </div>
 
@@ -676,7 +716,7 @@ function renderInvoicesDashboard(container, isAdmin) {
                   </td>
                   <td class="text-right" data-label="${esc(t('invoice.colAction'))}">
                     <div class="action-btn-group">
-                      ${isAdmin && inv.paperFilePath ? `<button type="button" class="btn btn-ghost btn-sm download-inv-btn" data-inv-id="${esc(inv.id)}">${esc(t('invoice.downloadShort'))}</button>` : ''}
+                      ${(isAdmin || isOwner) && inv.paperFilePath ? `<button type="button" class="btn btn-ghost btn-sm download-inv-btn" data-inv-id="${esc(inv.id)}">${esc(t('invoice.downloadShort'))}</button>` : ''}
                       <button type="button" class="btn btn-secondary btn-sm inspect-inv-btn" data-inv-id="${esc(inv.id)}">${esc(t('invoice.inspect'))}</button>
                     </div>
                   </td>
@@ -693,7 +733,7 @@ function renderInvoicesDashboard(container, isAdmin) {
   container.querySelectorAll('[data-status-filter]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.statusFilter = btn.dataset.statusFilter;
-      renderInvoicesDashboard(container, isAdmin);
+      renderInvoicesDashboard(container, role);
     });
   });
 
@@ -701,7 +741,7 @@ function renderInvoicesDashboard(container, isAdmin) {
   if (searchInput) {
     searchInput.addEventListener('input', (e) => {
       state.searchQuery = e.target.value;
-      renderInvoicesDashboard(container, isAdmin);
+      renderInvoicesDashboard(container, role);
       const nextInput = document.getElementById('invoice-search');
       if (nextInput) {
         nextInput.focus();
@@ -1477,6 +1517,7 @@ async function openInvoiceModal(invoiceId) {
   const paperSrc = await getPaperFileSignedUrl(inv.paperFilePath);
   const proofSrc = inv.paymentProofPath ? await getPaperFileSignedUrl(inv.paymentProofPath) : null;
   const isAdmin = state.user.role === 'admin';
+  const isOwner = state.user.role === 'owner';
   const cur = inv.currency || 'IDR';
   const pphOpt = PPH_OPTIONS.find((p) => p.id === inv.pphType) || PPH_OPTIONS[0];
   const isPdf = (inv.paperFileType || '').includes('pdf');
@@ -1547,29 +1588,63 @@ async function openInvoiceModal(invoiceId) {
               </div>`
             : ''
         }
-        ${!isAdmin && inv.status === 'rejected' ? `<p class="form-alert is-error" style="margin-top:0.75rem; margin-bottom:0;">${esc(t('invoice.rejectedHint'))}</p>` : ''}
+        ${!isAdmin && !isOwner && inv.status === 'rejected' ? `<p class="form-alert is-error" style="margin-top:0.75rem; margin-bottom:0;">${esc(t('invoice.rejectedHint'))}</p>` : ''}
 
         ${
-          isAdmin
+          isOwner
             ? `
           <div class="admin-action-box">
             <div id="admin-action-err" class="form-alert is-error" hidden role="alert"></div>
-            <div class="field" style="margin-bottom:0.75rem;">
-              <label for="admin-review-note">${esc(t('invoice.reviewNote'))}</label>
-              <textarea id="admin-review-note" rows="2" placeholder="${esc(t('invoice.reviewNotePlaceholder'))}">${esc(inv.reviewNote || '')}</textarea>
-            </div>
-            <div class="field" style="margin-bottom:0;">
-              <label for="admin-payment-proof">${esc(t('invoice.paymentProofLabel'))}</label>
-              <input type="file" id="admin-payment-proof" accept=".pdf,image/png,image/jpeg,image/webp">
-            </div>
+            ${
+              inv.status === 'approved'
+                ? `
+              <div class="field" style="margin-bottom:0.75rem;">
+                <label for="admin-review-note">${esc(t('invoice.reviewNoteOwner'))}</label>
+                <textarea id="admin-review-note" rows="2" placeholder="${esc(t('invoice.reviewNoteOwnerPlaceholder'))}">${esc(inv.reviewNote || '')}</textarea>
+              </div>
+              <div class="admin-action-buttons">
+                <button type="button" class="btn btn-success btn-sm" data-set-status="approved_to_pay">${esc(t('invoice.approveBtn'))}</button>
+                <button type="button" class="btn btn-danger-outline btn-sm" data-set-status="rejected">${esc(t('invoice.rejectShortBtn'))}</button>
+              </div>`
+                : `
+              <p class="owner-wait-note" style="margin-bottom:0.65rem;">${esc(t('invoice.ownerApprovedNotice'))}</p>
+              <div class="admin-action-buttons" style="margin-top:0;">
+                <button type="button" id="modal-print-pdf-btn" class="btn btn-secondary btn-sm">${esc(t('invoice.printPdf'))}</button>
+              </div>`
+            }
+          </div>`
+            : isAdmin
+              ? `
+          <div class="admin-action-box">
+            <div id="admin-action-err" class="form-alert is-error" hidden role="alert"></div>
+            ${inv.status === 'approved' ? `<p class="owner-wait-note">${esc(t('invoice.awaitingOwnerNotice'))}</p>` : ''}
+            ${
+              inv.status === 'submitted' || inv.status === 'approved' || inv.status === 'approved_to_pay'
+                ? `
+              <div class="field" style="margin-bottom:0.75rem;">
+                <label for="admin-review-note">${esc(t('invoice.reviewNote'))}</label>
+                <textarea id="admin-review-note" rows="2" placeholder="${esc(t('invoice.reviewNotePlaceholder'))}">${esc(inv.reviewNote || '')}</textarea>
+              </div>`
+                : ''
+            }
+            ${
+              inv.status === 'approved_to_pay'
+                ? `
+              <div class="field" style="margin-bottom:0;">
+                <label for="admin-payment-proof">${esc(t('invoice.paymentProofLabel'))}</label>
+                <input type="file" id="admin-payment-proof" accept=".pdf,image/png,image/jpeg,image/webp">
+              </div>`
+                : ''
+            }
             <div class="admin-action-buttons">
-              <button type="button" class="btn btn-navy btn-sm" data-set-status="approved">${esc(t('invoice.approveBtn'))}</button>
-              <button type="button" class="btn btn-success btn-sm" data-set-status="paid">${esc(t('invoice.markPaidBtn'))}</button>
-              <button type="button" class="btn btn-danger-outline btn-sm" data-set-status="rejected">${esc(t('invoice.rejectBtn'))}</button>
+              ${inv.status === 'submitted' ? `<button type="button" class="btn btn-navy btn-sm" data-set-status="approved">${esc(t('invoice.adminApproveBtn'))}</button>` : ''}
+              ${inv.status === 'approved_to_pay' ? `<button type="button" class="btn btn-success btn-sm" data-set-status="paid">${esc(t('invoice.markPaidBtn'))}</button>` : ''}
+              ${inv.status === 'submitted' || inv.status === 'approved' ? `<button type="button" class="btn btn-success btn-sm" disabled title="${esc(t('invoice.awaitingOwnerNotice'))}">${esc(t('invoice.markPaidBtn'))}</button>` : ''}
+              ${inv.status === 'submitted' || inv.status === 'approved' ? `<button type="button" class="btn btn-danger-outline btn-sm" data-set-status="rejected">${esc(t('invoice.rejectBtn'))}</button>` : ''}
               <button type="button" id="modal-print-pdf-btn" class="btn btn-secondary btn-sm">${esc(t('invoice.printPdf'))}</button>
             </div>
           </div>`
-            : ''
+              : ''
         }
       </div>
 
