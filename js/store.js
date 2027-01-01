@@ -318,17 +318,67 @@ async function triggerEmailAlert(payload) {
   }
 }
 
+async function compressImageIfNeeded(file, maxDimension = 1800, quality = 0.78) {
+  if (!file || !/^image\/(jpeg|jpg|png|webp)$/i.test(file.type || '')) return file;
+  if (file.size <= 250 * 1024) return file; // Already small (<= 250 KB)
+
+  try {
+    let imgSource = null;
+    let width = 0;
+    let height = 0;
+
+    if (typeof createImageBitmap === 'function') {
+      imgSource = await createImageBitmap(file);
+      width = imgSource.width;
+      height = imgSource.height;
+    } else {
+      imgSource = await new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+        img.onerror = (err) => { URL.revokeObjectURL(url); reject(err); };
+        img.src = url;
+      });
+      width = imgSource.naturalWidth || imgSource.width;
+      height = imgSource.naturalHeight || imgSource.height;
+    }
+
+    const scale = Math.min(1, maxDimension / Math.max(width, height));
+    const targetW = Math.max(1, Math.round(width * scale));
+    const targetH = Math.max(1, Math.round(height * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, targetW, targetH);
+    ctx.drawImage(imgSource, 0, 0, targetW, targetH);
+    if (typeof imgSource.close === 'function') imgSource.close();
+
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+    if (!blob || blob.size >= file.size) return file;
+
+    const baseName = (file.name || 'invoice').replace(/\.[^.]+$/, '');
+    return new File([blob], `${baseName}.jpg`, { type: 'image/jpeg', lastModified: Date.now() });
+  } catch {
+    return file; // Fallback safely to original file if browser canvas fails
+  }
+}
+
 export async function createInvoice(invoiceData, file) {
   const currency = invoiceData.currency || 'IDR';
   const totals = calculateInvoiceTotals(invoiceData.items, invoiceData.ppnRate, invoiceData.pphType, currency);
 
-  // 1. Upload original paper invoice to private Supabase Storage bucket
-  const safeName = (file.name || 'invoice').replace(/[^a-zA-Z0-9._-]/g, '_');
+  // 1. Auto-compress large phone photos (PDFs stay untouched), then upload to private Supabase Storage
+  const uploadFile = await compressImageIfNeeded(file);
+  const safeName = (uploadFile.name || 'invoice').replace(/[^a-zA-Z0-9._-]/g, '_');
   const filePath = `${invoiceData.supplierId}/${Date.now()}-${safeName}`;
   const { error: uploadErr } = await supabase.storage
     .from('paper-invoices')
-    .upload(filePath, file, {
-      contentType: file.type || 'application/octet-stream',
+    .upload(filePath, uploadFile, {
+      contentType: uploadFile.type || 'application/octet-stream',
       upsert: false
     });
   if (uploadErr) {
@@ -367,8 +417,8 @@ export async function createInvoice(invoiceData, file) {
       account_holder: invoiceData.accountHolder,
       notes: invoiceData.notes || '',
       paper_file_path: filePath,
-      paper_file_name: file.name,
-      paper_file_type: file.type || 'application/pdf',
+      paper_file_name: uploadFile.name,
+      paper_file_type: uploadFile.type || 'application/pdf',
       status: 'submitted'
     })
     .select('*')
@@ -441,19 +491,20 @@ export async function updateInvoiceStatus(invoiceId, status, reviewNote, payment
       .single();
     if (fetchErr || !existing) throw fetchErr || new Error('Invoice not found.');
 
-    const safeName = paymentProofFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const uploadProof = await compressImageIfNeeded(paymentProofFile);
+    const safeName = uploadProof.name.replace(/[^a-zA-Z0-9._-]/g, '_');
     const proofPath = `${existing.supplier_id}/payment-proofs/${Date.now()}_${safeName}`;
     const { error: uploadErr } = await supabase.storage
       .from('paper-invoices')
-      .upload(proofPath, paymentProofFile, {
-        contentType: paymentProofFile.type || 'application/octet-stream',
+      .upload(proofPath, uploadProof, {
+        contentType: uploadProof.type || 'application/octet-stream',
         upsert: false
       });
     if (uploadErr) throw uploadErr;
 
     updatePayload.payment_proof_path = proofPath;
-    updatePayload.payment_proof_name = paymentProofFile.name;
-    updatePayload.payment_proof_type = paymentProofFile.type || 'application/pdf';
+    updatePayload.payment_proof_name = uploadProof.name;
+    updatePayload.payment_proof_type = uploadProof.type || 'application/pdf';
   }
 
   const { data: updated, error } = await supabase
