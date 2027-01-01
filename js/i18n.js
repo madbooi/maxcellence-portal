@@ -49,6 +49,8 @@ export const translations = {
     nav: {
       supplierPortal: 'Supplier Portal',
       companyAdmin: 'MAXcellence Finance',
+      ownerPortal: 'Owner Approval',
+      ownerQueue: 'Approved / To Pay',
       myInvoices: 'My Invoices',
       submitInvoice: 'Submit Invoice',
       vendorProfile: 'Vendor Profile',
@@ -85,6 +87,8 @@ export const translations = {
       pageSubMine: 'Track verification, approval, and payment settlement with MAXcellence.',
       pageTitleAdmin: 'Incoming Supplier Invoices',
       pageSubAdmin: 'Verify submitted supplier bills against original paper scans and approve payments.',
+      pageTitleOwner: 'Payment Approvals',
+      pageSubOwner: 'Review Admin-approved invoices and authorize payment release.',
       secVendor: '1. Vendor & Tax Identity',
       secMeta: '2. Invoice Metadata & Dates',
       secItems: '3. Services / Line Items',
@@ -147,17 +151,25 @@ export const translations = {
       downloadProof: 'Download Receipt',
       financeReview: 'Finance Review Actions',
       reviewNote: 'Finance Note / Rejection Reason',
+      reviewNoteOwner: 'Owner Note / Rejection Reason',
       reviewNotePlaceholder: 'Add payment reference or rejection reason for the supplier...',
+      reviewNoteOwnerPlaceholder: 'Optional note or required rejection reason...',
+      adminApproveBtn: 'Approve (Send to Owner)',
       approveBtn: 'Approve for Payment',
       markPaidBtn: 'Mark as Paid',
       rejectBtn: 'Reject Invoice',
+      rejectShortBtn: 'Reject',
+      awaitingOwnerNotice: 'Verified by Admin. Waiting for Owner (Theo) to click "Approve for Payment" before Finance can mark this invoice as Paid.',
+      ownerApprovedNotice: 'Authorized for payment. Admin / Accounting can now execute the bank transfer and mark as Paid.',
       rejectedHint: 'This invoice was rejected. Please submit a new invoice with the necessary corrections.',
-      statusUpdated: 'Invoice status updated and supplier notified.'
+      statusUpdated: 'Invoice status updated and notifications sent.'
     },
     kpi: {
       totalInvoices: 'Total Invoices',
       pendingReview: 'Awaiting Review',
       approvedUnpaid: 'Approved / Ready',
+      ownerPending: 'Awaiting Your Approval',
+      ownerReadyToPay: 'Approved to Pay',
       paidSettled: 'Paid & Settled',
       totalPayable: 'Total Net Payable',
       outstanding: 'Outstanding Balance'
@@ -165,6 +177,7 @@ export const translations = {
     status: {
       submitted: 'Submitted',
       approved: 'Approved',
+      approved_to_pay: 'Approved to Pay',
       paid: 'Paid',
       rejected: 'Rejected'
     },
@@ -235,6 +248,8 @@ export const translations = {
     nav: {
       supplierPortal: 'Portal Supplier',
       companyAdmin: 'Keuangan MAXcellence',
+      ownerPortal: 'Persetujuan Owner',
+      ownerQueue: 'Disetujui / Siap Bayar',
       myInvoices: 'Daftar Invoice Saya',
       submitInvoice: 'Kirim Invoice',
       vendorProfile: 'Profil Vendor',
@@ -271,6 +286,8 @@ export const translations = {
       pageSubMine: 'Pantau status verifikasi, persetujuan, dan pembayaran dari MAXcellence.',
       pageTitleAdmin: 'Invoice Supplier Masuk',
       pageSubAdmin: 'Verifikasi tagihan supplier terhadap scan invoice asli dan setujui pembayaran.',
+      pageTitleOwner: 'Persetujuan Pembayaran',
+      pageSubOwner: 'Tinjau invoice yang telah diverifikasi Admin dan berikan izin pembayaran.',
       secVendor: '1. Identitas Vendor & Pajak',
       secMeta: '2. Informasi & Tanggal Invoice',
       secItems: '3. Rincian Jasa / Barang',
@@ -333,17 +350,25 @@ export const translations = {
       downloadProof: 'Unduh Bukti Transfer',
       financeReview: 'Tindakan Tim Keuangan',
       reviewNote: 'Catatan Finance / Alasan Penolakan',
+      reviewNoteOwner: 'Catatan Owner / Alasan Penolakan',
       reviewNotePlaceholder: 'Tambahkan nomor referensi transfer atau alasan penolakan untuk supplier...',
-      approveBtn: 'Setujui Pembayaran',
+      reviewNoteOwnerPlaceholder: 'Catatan opsional atau alasan penolakan (wajib jika menolak)...',
+      adminApproveBtn: 'Setujui (Kirim ke Owner)',
+      approveBtn: 'Setujui untuk Dibayar',
       markPaidBtn: 'Tandai Sudah Dibayar',
       rejectBtn: 'Tolak Invoice',
+      rejectShortBtn: 'Tolak',
+      awaitingOwnerNotice: 'Sudah disetujui Admin. Menunggu Owner (Theo) mengklik "Setujui untuk Dibayar" sebelum Finance dapat menandai Sudah Dibayar.',
+      ownerApprovedNotice: 'Sudah disetujui untuk dibayar. Tim Keuangan kini dapat melakukan transfer bank dan menandai Sudah Dibayar.',
       rejectedHint: 'Invoice ini ditolak. Silakan ajukan invoice baru dengan perbaikan yang diperlukan.',
-      statusUpdated: 'Status invoice diperbarui dan notifikasi dikirim ke supplier.'
+      statusUpdated: 'Status invoice diperbarui dan notifikasi telah dikirim.'
     },
     kpi: {
       totalInvoices: 'Total Invoice',
       pendingReview: 'Menunggu Verifikasi',
       approvedUnpaid: 'Disetujui / Siap Bayar',
+      ownerPending: 'Menunggu Persetujuan Anda',
+      ownerReadyToPay: 'Disetujui untuk Dibayar',
       paidSettled: 'Sudah Dibayar',
       totalPayable: 'Total Nilai Tagihan',
       outstanding: 'Sisa Belum Dibayar'
@@ -351,6 +376,7 @@ export const translations = {
     status: {
       submitted: 'Terkirim',
       approved: 'Disetujui',
+      approved_to_pay: 'Siap Dibayar',
       paid: 'Dibayar',
       rejected: 'Ditolak'
     },
