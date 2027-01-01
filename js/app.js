@@ -1,4 +1,4 @@
-import { createTranslator } from './i18n.js?v=20270101d';
+import { createTranslator } from './i18n.js?v=20270101e';
 import {
   supabase,
   getLang,
@@ -26,7 +26,7 @@ import {
   formatMultiCurrencyTotals,
   CURRENCIES,
   PPH_OPTIONS
-} from './store.js?v=20270101d';
+} from './store.js?v=20270101e';
 
 const PRESET_BANKS = ['BCA', 'Bank Mandiri', 'BNI', 'BRI', 'CIMB Niaga', 'Permata Bank', 'OCBC NISP'];
 
@@ -40,7 +40,7 @@ const state = {
   suppliers: [],
   notifications: [],
   pendingPaperFile: null, // { name, type, file, previewUrl }
-  lineItems: [{ desc: '', qty: 1, unit: 'pcs', unitPrice: '' }],
+  lineItems: [{ desc: '', qty: 1, unitPrice: '' }],
   activeObjectUrls: [],
   realtimeChannel: null
 };
@@ -784,7 +784,7 @@ function renderSubmitInvoiceView(container) {
   const dueDateDefault = addDaysISO(invDateDefault, 30);
   const isCustomBank = Boolean(u.bankName && !PRESET_BANKS.includes(u.bankName));
   state.pendingPaperFile = null;
-  state.lineItems = [{ desc: '', qty: 1, unit: 'pcs', unitPrice: '' }];
+  state.lineItems = [{ desc: '', qty: 1, unitPrice: '' }];
 
   container.innerHTML = `
     <form id="submit-invoice-form" class="submit-layout" method="post" novalidate>
@@ -1001,7 +1001,7 @@ function renderSubmitInvoiceView(container) {
   });
 
   document.getElementById('add-line-item-btn').addEventListener('click', () => {
-    state.lineItems.push({ desc: '', qty: 1, unit: 'pcs', unitPrice: '' });
+    state.lineItems.push({ desc: '', qty: 1, unitPrice: '' });
     renderLineItems();
   });
 
@@ -1092,7 +1092,6 @@ function renderSubmitInvoiceView(container) {
         .map((it) => ({
           desc: it.desc.trim(),
           qty: Number(it.qty) || 1,
-          unit: it.unit.trim() || 'pcs',
           unitPrice: Number(it.unitPrice) || 0
         }));
 
@@ -1154,19 +1153,15 @@ function renderLineItems() {
       const rowTotal = (Number(item.qty) || 0) * (Number(item.unitPrice) || 0);
       return `
       <div class="line-item-row" data-row-idx="${idx}">
-        <div class="field">
+        <div class="field li-desc-field">
           <label for="li-desc-${idx}">${esc(t('invoice.itemDesc'))} <span class="req">*</span></label>
           <input type="text" id="li-desc-${idx}" data-field="desc" value="${esc(item.desc)}" required placeholder="e.g. Monthly maintenance / hospitality supply">
         </div>
-        <div class="field">
+        <div class="field li-qty-field">
           <label for="li-qty-${idx}">${esc(t('invoice.qty'))}</label>
           <input type="number" id="li-qty-${idx}" data-field="qty" min="0.01" step="any" value="${esc(item.qty)}" required>
         </div>
-        <div class="field">
-          <label for="li-unit-${idx}">${esc(t('invoice.unit'))}</label>
-          <input type="text" id="li-unit-${idx}" data-field="unit" value="${esc(item.unit)}" placeholder="pcs">
-        </div>
-        <div class="field">
+        <div class="field li-price-field">
           <label for="li-price-${idx}">${esc(t('invoice.unitPrice'))} (${esc(cur)}) <span class="req">*</span></label>
           <input type="number" id="li-price-${idx}" data-field="unitPrice" min="0.01" step="any" value="${esc(item.unitPrice)}" required placeholder="${pricePlaceholder}">
         </div>
@@ -1428,7 +1423,7 @@ function printInvoiceSummary(inv) {
       (it) => `
       <tr>
         <td>${esc(it.desc)}</td>
-        <td style="text-align:right;font-family:monospace;">${it.qty} ${esc(it.unit)}</td>
+        <td style="text-align:right;font-family:monospace;">${it.qty}${it.unit ? ' ' + esc(it.unit) : ''}</td>
         <td style="text-align:right;font-family:monospace;">${esc(formatCurrency(it.unitPrice, cur))}</td>
         <td style="text-align:right;font-family:monospace;">${esc(formatCurrency(it.qty * it.unitPrice, cur))}</td>
       </tr>`
@@ -1558,7 +1553,7 @@ async function openInvoiceModal(invoiceId) {
                   (it) => `
                 <tr>
                   <td>${esc(it.desc)}</td>
-                  <td class="text-right tnum">${it.qty} ${esc(it.unit)}</td>
+                  <td class="text-right tnum">${it.qty}${it.unit ? ' ' + esc(it.unit) : ''}</td>
                   <td class="text-right tnum">${esc(formatCurrency(it.qty * it.unitPrice, cur))}</td>
                 </tr>`
                 )
