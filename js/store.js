@@ -517,42 +517,51 @@ export async function updateInvoiceStatus(invoiceId, status, reviewNote, payment
   if (error) throw error;
   const inv = mapInvoice(updated);
 
-  const statusMapEn = { approved: 'Approved for Payment', paid: 'Paid & Settled', rejected: 'Rejected' };
-  const statusMapId = { approved: 'Disetujui untuk Pembayaran', paid: 'Sudah Dibayar', rejected: 'Ditolak' };
+  const statusMapEn = {
+    approved: 'Approved by Admin (Pending Owner)',
+    approved_to_pay: 'Approved to Pay',
+    paid: 'Paid & Settled',
+    rejected: 'Rejected'
+  };
+  const statusMapId = {
+    approved: 'Disetujui Admin (Menunggu Owner)',
+    approved_to_pay: 'Disetujui untuk Dibayar',
+    paid: 'Sudah Dibayar',
+    rejected: 'Ditolak'
+  };
 
-  const { data: supplier } = await supabase
-    .from('profiles')
-    .select('email')
-    .eq('id', inv.supplierId)
-    .single();
+  const [{ data: supplier }, { data: owners }] = await Promise.all([
+    supabase.from('profiles').select('email').eq('id', inv.supplierId).single(),
+    supabase.from('profiles').select('email').eq('role', 'owner').limit(1)
+  ]);
 
+  const ownerEmail = owners?.[0]?.email || '';
   const amountLabel = formatCurrency(inv.netPayable, inv.currency);
   const titleEn = `${statusMapEn[status] || status}: ${inv.invoiceNo}`;
   const titleId = `${statusMapId[status] || status}: ${inv.invoiceNo}`;
   const bodyEn = reviewNote.trim()
-    ? `MAXcellence Finance (Amber Lombok Beach Resort) updated ${inv.invoiceNo} to ${statusMapEn[status]}. Note: "${reviewNote.trim()}"`
-    : `MAXcellence Finance (Amber Lombok Beach Resort) updated ${inv.invoiceNo} (${amountLabel}) to ${statusMapEn[status]}.`;
+    ? `MAXPort™ (Amber Lombok Beach Resort) updated ${inv.invoiceNo} to ${statusMapEn[status]}. Note: "${reviewNote.trim()}"`
+    : `MAXPort™ (Amber Lombok Beach Resort) updated ${inv.invoiceNo} (${amountLabel}) to ${statusMapEn[status]}.`;
   const bodyId = reviewNote.trim()
-    ? `Tim Keuangan MAXcellence (Amber Lombok Beach Resort) memperbarui ${inv.invoiceNo} menjadi ${statusMapId[status]}. Catatan: "${reviewNote.trim()}"`
-    : `Tim Keuangan MAXcellence (Amber Lombok Beach Resort) memperbarui ${inv.invoiceNo} (${amountLabel}) menjadi ${statusMapId[status]}.`;
+    ? `MAXPort™ (Amber Lombok Beach Resort) memperbarui ${inv.invoiceNo} menjadi ${statusMapId[status]}. Catatan: "${reviewNote.trim()}"`
+    : `MAXPort™ (Amber Lombok Beach Resort) memperbarui ${inv.invoiceNo} (${amountLabel}) menjadi ${statusMapId[status]}.`;
   const emailTo = supplier?.email || '';
   const emailSubject = `[MAXPort™ — Amber Lombok] ${statusMapEn[status]} — ${inv.invoiceNo}`;
 
+  // Notify supplier
   const notifId = crypto.randomUUID();
-  await supabase
-    .from('notifications')
-    .insert({
-      id: notifId,
-      target_role: 'supplier',
-      target_user_id: inv.supplierId,
-      invoice_id: inv.id,
-      title_en: titleEn,
-      title_id: titleId,
-      body_en: bodyEn,
-      body_id: bodyId,
-      email_to: emailTo,
-      email_subject: emailSubject
-    });
+  await supabase.from('notifications').insert({
+    id: notifId,
+    target_role: 'supplier',
+    target_user_id: inv.supplierId,
+    invoice_id: inv.id,
+    title_en: titleEn,
+    title_id: titleId,
+    body_en: bodyEn,
+    body_id: bodyId,
+    email_to: emailTo,
+    email_subject: emailSubject
+  });
 
   if (emailTo) {
     await triggerEmailAlert({
@@ -566,6 +575,88 @@ export async function updateInvoiceStatus(invoiceId, status, reviewNote, payment
       amountLabel,
       dueDate: inv.dueDate
     });
+  }
+
+  // Admin approved -> notify Owner (Theo) for payment authorization
+  if (status === 'approved') {
+    const ownerNotifId = crypto.randomUUID();
+    const oTitleEn = `Awaiting Payment Approval: ${inv.invoiceNo}`;
+    const oTitleId = `Menunggu Persetujuan Bayar: ${inv.invoiceNo}`;
+    const oBodyEn = `Admin verified ${inv.invoiceNo} from ${inv.vendorName} (${amountLabel}, due ${inv.dueDate}). Ready for Owner payment approval.`;
+    const oBodyId = `Admin telah memverifikasi ${inv.invoiceNo} dari ${inv.vendorName} (${amountLabel}, jatuh tempo ${inv.dueDate}). Menunggu persetujuan pembayaran dari Owner.`;
+    const oSubject = `[MAXPort™ — Owner Approval Needed] ${inv.vendorName} (${inv.invoiceNo})`;
+
+    await supabase.from('notifications').insert({
+      id: ownerNotifId,
+      target_role: 'owner',
+      target_user_id: null,
+      invoice_id: inv.id,
+      title_en: oTitleEn,
+      title_id: oTitleId,
+      body_en: oBodyEn,
+      body_id: oBodyId,
+      email_to: ownerEmail || ADMIN_ALERT_EMAIL,
+      email_subject: oSubject
+    });
+
+    if (ownerEmail) {
+      await triggerEmailAlert({
+        notificationId: ownerNotifId,
+        to: ownerEmail,
+        subject: oSubject,
+        title: oTitleEn,
+        body: oBodyEn,
+        invoiceNo: inv.invoiceNo,
+        vendorName: inv.vendorName,
+        amountLabel,
+        dueDate: inv.dueDate
+      });
+    }
+  }
+
+  // Owner approved to pay or rejected -> notify Admin / Accounting
+  if (status === 'approved_to_pay' || status === 'rejected') {
+    const adminNotifId = crypto.randomUUID();
+    const aTitleEn = status === 'approved_to_pay'
+      ? `Approved to Pay by Owner: ${inv.invoiceNo}`
+      : `Rejected: ${inv.invoiceNo}`;
+    const aTitleId = status === 'approved_to_pay'
+      ? `Disetujui Owner untuk Dibayar: ${inv.invoiceNo}`
+      : `Ditolak: ${inv.invoiceNo}`;
+    const aBodyEn = status === 'approved_to_pay'
+      ? `Owner approved ${inv.invoiceNo} (${inv.vendorName} — ${amountLabel}) for payment. Finance can now execute the transfer and mark as Paid.`
+      : `${inv.invoiceNo} (${inv.vendorName}) was rejected. Note: "${reviewNote.trim()}"`;
+    const aBodyId = status === 'approved_to_pay'
+      ? `Owner telah menyetujui ${inv.invoiceNo} (${inv.vendorName} — ${amountLabel}) untuk dibayar. Finance kini dapat melakukan transfer dan menandai Sudah Dibayar.`
+      : `${inv.invoiceNo} (${inv.vendorName}) ditolak. Catatan: "${reviewNote.trim()}"`;
+    const aSubject = `[MAXPort™ — Amber Lombok] ${aTitleEn}`;
+
+    await supabase.from('notifications').insert({
+      id: adminNotifId,
+      target_role: 'admin',
+      target_user_id: null,
+      invoice_id: inv.id,
+      title_en: aTitleEn,
+      title_id: aTitleId,
+      body_en: aBodyEn,
+      body_id: aBodyId,
+      email_to: ADMIN_ALERT_EMAIL,
+      email_subject: aSubject
+    });
+
+    if (status === 'approved_to_pay') {
+      await triggerEmailAlert({
+        notificationId: adminNotifId,
+        to: ADMIN_ALERT_EMAIL,
+        subject: aSubject,
+        title: aTitleEn,
+        body: aBodyEn,
+        invoiceNo: inv.invoiceNo,
+        vendorName: inv.vendorName,
+        amountLabel,
+        dueDate: inv.dueDate
+      });
+    }
   }
 
   return inv;
@@ -586,6 +677,8 @@ export async function markAllNotificationsRead(user) {
   const q = supabase.from('notifications').update({ read: true }).eq('read', false);
   if (user.role === 'admin') {
     await q.eq('target_role', 'admin');
+  } else if (user.role === 'owner') {
+    await q.eq('target_role', 'owner');
   } else {
     await q.eq('target_user_id', user.id);
   }
