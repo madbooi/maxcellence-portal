@@ -519,13 +519,13 @@ export async function updateInvoiceStatus(invoiceId, status, reviewNote, payment
 
   const statusMapEn = {
     approved: 'Approved by Admin (Pending Owner)',
-    approved_to_pay: 'Approved to Pay',
+    approved_to_pay: 'Awaiting Payment',
     paid: 'Paid & Settled',
     rejected: 'Rejected'
   };
   const statusMapId = {
     approved: 'Disetujui Admin (Menunggu Owner)',
-    approved_to_pay: 'Disetujui untuk Dibayar',
+    approved_to_pay: 'Menunggu Pembayaran',
     paid: 'Sudah Dibayar',
     rejected: 'Ditolak'
   };
@@ -618,7 +618,7 @@ export async function updateInvoiceStatus(invoiceId, status, reviewNote, payment
   if (status === 'approved_to_pay' || status === 'rejected') {
     const adminNotifId = crypto.randomUUID();
     const aTitleEn = status === 'approved_to_pay'
-      ? `Approved to Pay by Owner: ${inv.invoiceNo}`
+      ? `Awaiting Payment (Owner Approved): ${inv.invoiceNo}`
       : `Rejected: ${inv.invoiceNo}`;
     const aTitleId = status === 'approved_to_pay'
       ? `Disetujui Owner untuk Dibayar: ${inv.invoiceNo}`
