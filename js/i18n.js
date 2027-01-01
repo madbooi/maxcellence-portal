@@ -169,7 +169,7 @@ export const translations = {
       pendingReview: 'Awaiting Review',
       approvedUnpaid: 'Approved / Ready',
       ownerPending: 'Awaiting Your Approval',
-      ownerReadyToPay: 'Approved to Pay',
+      ownerReadyToPay: 'Awaiting Payment',
       paidSettled: 'Paid & Settled',
       totalPayable: 'Total Net Payable',
       outstanding: 'Outstanding Balance'
@@ -177,7 +177,7 @@ export const translations = {
     status: {
       submitted: 'Submitted',
       approved: 'Approved',
-      approved_to_pay: 'Approved to Pay',
+      approved_to_pay: 'Awaiting Payment',
       paid: 'Paid',
       rejected: 'Rejected'
     },
@@ -368,7 +368,7 @@ export const translations = {
       pendingReview: 'Menunggu Verifikasi',
       approvedUnpaid: 'Disetujui / Siap Bayar',
       ownerPending: 'Menunggu Persetujuan Anda',
-      ownerReadyToPay: 'Disetujui untuk Dibayar',
+      ownerReadyToPay: 'Menunggu Pembayaran',
       paidSettled: 'Sudah Dibayar',
       totalPayable: 'Total Nilai Tagihan',
       outstanding: 'Sisa Belum Dibayar'
@@ -376,7 +376,7 @@ export const translations = {
     status: {
       submitted: 'Terkirim',
       approved: 'Disetujui',
-      approved_to_pay: 'Siap Dibayar',
+      approved_to_pay: 'Menunggu Pembayaran',
       paid: 'Dibayar',
       rejected: 'Ditolak'
     },
